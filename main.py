@@ -294,11 +294,24 @@ def _pipeline(settings: Settings, args: argparse.Namespace) -> int:
         out = settings.reports_dir / f"pipeline_vlm_{'realtime' if args.realtime else 'stepped'}_{time.strftime('%Y%m%d-%H%M%S')}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         from dataclasses import asdict
+        from evaluation.live_run import models_used
+
+        print("models that answered:", models_used(pipe.routing_log))
         out.write_text(json.dumps({"condition": condition.to_dict(), "suspend": suspend.to_dict(), "mode": mode,
-                                   "wall_s": wall, "routing_log": [asdict(r) for r in pipe.routing_log],
+                                   "wall_s": wall, "models_used": models_used(pipe.routing_log),
+                                   "routing_log": [asdict(r) for r in pipe.routing_log],
                                    "config": settings.safe_dump()}, indent=2, default=str), encoding="utf-8")
         print(f"report: {out}")
     return 0
+
+
+async def _live(settings: Settings, args: argparse.Namespace) -> int:
+    from evaluation.live_run import run_live
+
+    args.mode, args.speed = "realtime", 1.0
+    _registry, video, detector, perception = _build(settings, args)
+    detector.warmup(n_images=len(video.camera_ids), size=(settings.working_height, settings.working_width))
+    return await run_live(settings, video, detector, perception, args.slow)
 
 
 def _print_routing(pipe, memory) -> None:  # type: ignore[no-untyped-def]
@@ -374,6 +387,14 @@ def main(argv: list[str] | None = None) -> int:
     pl.add_argument("--traces", type=int, default=2, help="print this many execution traces")
     pl.add_argument("--vlm", action="store_true", help="Phase 4: real Router + Reasoner on the configured VLM backends")
     pl.add_argument("--realtime", action="store_true", help="release batches at scene time (1x) instead of stepped")
+    db = sub.add_parser("dashboard", help="open the read-only results view (every figure read from report files)")
+    db.add_argument("--port", type=int, default=8501)
+    lv = sub.add_parser("live", help="real video at 1x + YOLO + Trigger + slow loop together (the demo condition)")
+    lv.add_argument("--slow", choices=["vlm", "stub"], required=True, help="vlm = real backends; stub = no-VLM baseline")
+    lv.add_argument("--max-frames", type=int, default=None)
+    lv.add_argument("--device", default=settings.detector_device)
+    lv.add_argument("--imgsz", type=int, default=settings.detector_imgsz)
+    lv.add_argument("--threads", type=int, default=settings.detector_torch_threads)
     vb = sub.add_parser("vlm-bench", help="benchmark the local VLM once on real keyframes (results go to DECISIONS.md)")
     vb.add_argument("--run", required=True, help="recorded SceneState run directory (for real candidates)")
     vb.add_argument("--n", type=int, default=10, help="number of calls")
@@ -390,6 +411,14 @@ def main(argv: list[str] | None = None) -> int:
         return _correlate(settings, args)
     if args.cmd == "pipeline":
         return _pipeline(settings, args)
+    if args.cmd == "dashboard":
+        import subprocess
+
+        page = Path(__file__).resolve().parent / "dashboard" / "results_view.py"
+        return subprocess.call([sys.executable, "-m", "streamlit", "run", str(page), "--server.port", str(args.port),
+                                "--server.address", "127.0.0.1"])
+    if args.cmd == "live":
+        return asyncio.run(_live(settings, args))
     if args.cmd == "vlm-bench":
         from evaluation.vlm_bench import run_bench
         return asyncio.run(run_bench(settings, Path(args.run), args.n))

@@ -261,7 +261,11 @@ class Pipeline:
     def __init__(self, *, perception: PerceptionAgent, trigger: TriggerAgent, router: RouterAgent,
                  reasoner: ReasonerAgent, verifier: VerifierAgent, memory: MemoryAgent, bus: EventBus,
                  tracer: Tracer, status_interval_s: float, cloud_available: bool = False,
-                 cloud_calls_remaining: int | None = None, budget_remaining_usd: float | None = None):
+                 cloud_calls_remaining: int | None = None, budget_remaining_usd: float | None = None,
+                 on_states: Callable[[Sequence[DecodedFrame], list, float, float], None] | None = None):
+        """on_states(frames, states, handed_perf, done_perf): called after each perception batch, for measurement
+        (live runs record e2e latency and detector time through it). Must be cheap and must not block."""
+        self.on_states = on_states
         self.perception, self.trigger, self.router = perception, trigger, router
         self.reasoner, self.verifier, self.memory = reasoner, verifier, memory
         self.bus, self.tracer = bus, tracer
@@ -326,11 +330,14 @@ class Pipeline:
             def work(frames=frames):
                 states = self.perception.process_batch(frames)
                 return states, time.perf_counter()
+            handed = time.perf_counter()
             try:
                 states, done = await loop.run_in_executor(self._executor, work)
             except Exception as exc:  # noqa: BLE001
                 runner.fail(exc, "process_batch")
                 continue
+            if self.on_states is not None:
+                self.on_states(frames, states, handed, done)
             t = time.perf_counter()
             for s in states:
                 self.bus.publish_nowait("scene_states.trigger", s)

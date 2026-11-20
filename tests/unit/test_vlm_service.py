@@ -165,9 +165,10 @@ def test_gemini_offline_is_unavailable_and_repr_hides_the_key():
 def test_make_backends_builds_cloud_only_with_provider_model_and_key():
     from config import Settings
 
-    assert set(make_backends(Settings(vlm_cloud_provider="none"))) == {BackendKind.LOCAL}
-    assert set(make_backends(Settings(vlm_cloud_provider="gemini", vlm_cloud_model="m"))) == {BackendKind.LOCAL}
-    both = make_backends(Settings(vlm_cloud_provider="gemini", vlm_cloud_model="m", vlm_cloud_api_key=KEY))
+    # _env_file=None: the developer's real .env (which may hold a key) must not decide this test
+    assert set(make_backends(Settings(_env_file=None, vlm_cloud_provider="none"))) == {BackendKind.LOCAL}
+    assert set(make_backends(Settings(_env_file=None, vlm_cloud_provider="gemini", vlm_cloud_model="m"))) == {BackendKind.LOCAL}
+    both = make_backends(Settings(_env_file=None, vlm_cloud_provider="gemini", vlm_cloud_model="m", vlm_cloud_api_key=KEY))
     assert set(both) == {BackendKind.LOCAL, BackendKind.CLOUD} and KEY not in repr(both)
 
 
@@ -181,3 +182,9 @@ def test_ollama_text_mode_sends_no_format_and_keeps_the_error_reason():
     with pytest.raises(VLMBadResponse) as info:
         run(ollama(handler, json_mode=False).generate(req(want_json=False)))
     assert "format" not in seen["body"] and "exceeds the available context size" in str(info.value)
+
+
+def test_gemini_reports_the_model_version_that_answered_not_the_alias():
+    ok = {"candidates": [{"content": {"parts": [{"text": "{}"}]}}], "modelVersion": "gemini-3.7-flash-001"}
+    b = GeminiBackend("gemini-flash-latest", SecretStr(KEY), transport=httpx.MockTransport(lambda r: httpx.Response(200, json=ok)))
+    assert run(b.generate(req())).model == "gemini-3.7-flash-001"

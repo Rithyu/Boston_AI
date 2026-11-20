@@ -239,9 +239,16 @@ throughput figure destined for the report comes from a controlled run:**
    (mains or battery).
 3. **Mode stated:** stepped or realtime, and stepped replay of recorded
    SceneStates is stated as such.
-4. **No other workload of our own.** Tests, benchmarks and Ollama calls do not
-   run alongside a measurement unless the measurement is of that interaction (for
-   example, fast-loop throughput under VLM load), and then that is stated.
+4. **The Ollama server is part of the system under test, not contamination**
+   (amended 2026-11-20). In a real run YOLO and the local VLM share the CPU, so
+   figures for the report come from `main.py live --slow vlm`: live video at 1x,
+   live YOLO, Trigger and the real slow loop together. `main.py live --slow stub`
+   is the same run without the VLM, the baseline for contention. Only the
+   browser and the IDE invalidate a run. Our own tests and benchmarks still do
+   not run alongside a measurement.
+5. **Replay figures are not demo figures.** `pipeline --vlm` replays recorded
+   detections, so YOLO does not run; its VLM latency is a no-contention figure
+   and is labelled as such.
 
 `main.py perceive` and `main.py pipeline` print the condition line and write it
 into the report JSON (`condition`, `suspend`). An uncontrolled figure may still

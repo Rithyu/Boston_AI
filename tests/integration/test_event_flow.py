@@ -140,3 +140,11 @@ def test_a_failing_agent_degrades_alone_and_the_others_carry_on():
                all(p[n].state is AgentState.RUNNING for n in others) for p in polls)
     statuses = {asyncio.run(memory.get_event(c.message_id)).status for c in candidates_of(seen)}
     assert statuses == {EventStatus.REASONED}  # recorded and reasoned; verification never arrived
+
+
+def test_on_states_hook_sees_every_batch():
+    pipe, memory, bus, seen, runs, fps = build()
+    calls = []
+    pipe.on_states = lambda frames, states, handed, done: calls.append((len(frames), len(states), done >= handed))
+    asyncio.run(pipe.run(recorded_batches(runs)))
+    assert len(calls) == 300 and all(f == s == 4 and ok for f, s, ok in calls)

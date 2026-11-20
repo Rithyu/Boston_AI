@@ -35,6 +35,7 @@ class Settings(BaseSettings):
         env_prefix="VS_",
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
+        env_parse_none_str="none",  # VAR=none sets an optional field to None (e.g. escalation off)
         extra="ignore",
         frozen=True,
     )
@@ -92,7 +93,7 @@ class Settings(BaseSettings):
 
     # ---- cloud VLM: Gemini Flash-class first (D-021) --------------------------
     vlm_cloud_provider: Literal["none", "gemini"] = "none"
-    vlm_cloud_model: str | None = Field(default=None, description="Set to the current Gemini Flash (or Flash-Lite) model id")
+    vlm_cloud_model: str | None = Field(default="gemini-flash-latest", description="The alias, not a pinned version: pinned ids retire (gemini-3.6-flash retired 2026-11-19). Run reports log the modelVersion the API returns (D-043)")
     vlm_cloud_api_key: SecretStr | None = None
     vlm_cloud_timeout_s: float = Field(default=60.0, gt=0)
     vlm_cloud_price_in_per_mtok_usd: float | None = Field(default=None, ge=0)
@@ -114,8 +115,8 @@ class Settings(BaseSettings):
     router_coalesce_window_s: float = Field(
         default=10.0, ge=0, description="W: one call per track per window, unless the new candidate is more urgent")
     router_escalate_max_priority: int | None = Field(
-        default=None, ge=0, le=9, description="Escalate an uncertain local result to the cloud for candidates at this "
-                                              "priority or more urgent. None = escalation off (no value set yet)")
+        default=1, ge=0, le=9, description="Escalate an uncertain local result to the cloud for candidates at this "
+                                           "priority or more urgent (owner: 1 = zone events, 2026-11-20). None = off")
 
     # ---- orchestration (Phase 3; values set by the owner 2026-11-20, D-038) ----
     status_interval_s: float = Field(default=1.0, gt=0, description="AgentStatus heartbeat period per agent")

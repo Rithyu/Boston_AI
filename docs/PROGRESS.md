@@ -2,7 +2,74 @@
 
 Read this first when resuming. Update at the end of every phase.
 
-## Phase 4: VLM and routing (2026-11-20). Status: built and reported, awaiting review
+## Correctness failures found only by measurement (keep this list)
+
+Each passed every test written beforehand and showed up only when a real run was measured.
+- **ByteTrack associated across classes** (Phase 2, D-035): worker_A's lost track was revived by the box she had
+  been standing at, so she never disappeared; it would have silently broken the one labelled incident. Found
+  while measuring track churn.
+- **A shared track-id counter reset by every tracker construction** (Phase 2, D-035): a tracker made mid-run
+  could reissue a live id. Found reading Ultralytics' source while measuring churn.
+- **Arrival-order coalescing deleted every zone entry** (Phase 4, D-040): with one VLM call per track per window,
+  a track's appearance candidate arrives first and takes the call, so all 3 zone entries (the only exhaustive,
+  best-scoring type) lost theirs at W >= 5 s. Found by sweeping W on the recorded run; fixed by priority-aware
+  coalescing.
+
+## Results view (2026-11-20). Phase 5 paused for it
+
+`python main.py dashboard` opens `dashboard/results_view.py` (read-only, not the Phase 7 dashboard). Every
+figure is read from a file through `dashboard/sources.py`, with its source file and recorded condition beside it;
+anything no file holds reads "not measured". Sections: header (phase statuses from this file, test count from the
+newest `reports/pytest_*.xml`, commit from `.git`), the four annotated clips with the 12 events and 1 incident as
+buttons that seek the players, contention (live stub vs live VLM), triage (priority tables, capacity arithmetic),
+the scored run. Verified through Streamlit's agent API: every section renders, the person_B button opens
+Camera_0003 at 9 s, the incident button seeks all four. The clips were checked in headless Edge (Chromium):
+H.264 yuv420p, all four decode and seek; no re-encode was needed.
+- `st.video` seeks in whole seconds, so a player opens at floor(t_start) (9.4 s -> 9 s); the page says so.
+- Clicking the same event twice does not re-seek a player you scrubbed (the frontend seeks only when start_time
+  changes); "Reset players to 0 s" clears it.
+- Regenerate the test count with `pytest --junitxml=<reports>/pytest_<stamp>.xml` after code changes.
+- Not built (Phase 7): Command Centre, AI Chat, Incident Explorer, Agent Activity.
+
+## Phase 4 follow-up (2026-11-20). Status: done; key added, no live cloud inference yet
+
+Phase 4 accepted. Headline: realtime triage with the real model gave priority 1 (zone) 3 of 3 answered and
+priority 5 (transitions) 0 of 27.
+
+### Done
+- Git: `.gitignore` committed alone (`257488b`), then everything else (`aad9670`); `.env` is ignored and untracked
+  (checked with `git status --ignored` and `git ls-files`). No key-like string in any committed file.
+- Cloud model `gemini-flash-latest` (the alias); every run report logs `models_used` from the `modelVersion`
+  the API returns (D-043). Escalation set to priority 1 (`none` turns it off).
+- Findings recorded: cloud expected faster and better than local, premise inverted, escalation the wrong shape
+  (D-043); a 1.8B local VLM gives unverifiable prose, moondream kept (D-041).
+- `main.py live --slow vlm|stub`: live video, YOLO and the slow loop together (D-044). TESTING.md 4a amended:
+  Ollama is part of the system under test; only the browser and IDE invalidate a run.
+- 297 tests pass.
+
+### Triage arithmetic (for the report)
+- Candidates arrive at 1.52/s (91 in 60 s); gate and coalescing leave **0.63/s** that want a VLM call in the offline
+  sweep (D-040), which assumed every request is served. In the realtime run the routing log holds 49 distinct events
+  (0.82/s): a request refused by the full queue frees its track, so later candidates on it are not coalesced.
+- Local serves about **0.14/s** without YOLO (6.4-8.1 s per call) and **0.09/s** with live YOLO (11.2 s p50,
+  D-044). Free-tier cloud: about **0.17/s** (reported ~10 requests per minute; Google does not publish the limit,
+  and it is not measured here).
+- Both together: about **0.31/s** without contention, about 0.26/s with it: **half the stream or less.** So
+  triage is not an optimisation; it is what makes the system work at all. Every figure here is an uncontrolled
+  reading except the arrival counts, which are exact for this clip.
+
+### Contention (D-044), one uncontrolled run each
+- Live YOLO alone: detector p50 160 ms, 5 of 300 frames dropped per camera. With moondream: 280 ms p50, 1,559 ms
+  p99, 139 of 300 dropped. Local calls 11.2 s p50. The event loop stays isolated (max 3.48 ms held up); the CPU
+  does not.
+
+### Open for the owner
+- The Gemini key, in `.env` as `VS_VLM_CLOUD_PROVIDER=gemini` and `VS_VLM_CLOUD_API_KEY=...` (model defaults to
+  the alias). Then one keyed run measures cloud latency and the wifi-off fallback.
+- Thread caps for YOLO and Ollama (D-044): values must come from a sweep. Say if you want one.
+- Controlled runs from a standalone terminal: `main.py live --slow stub`, then `main.py live --slow vlm`.
+
+## Phase 4: VLM and routing (2026-11-20). Status: accepted
 
 Plan source: `docs/PHASES.md`, Phase 4 section. Decisions D-040 (triage), D-041 (local model), D-042
 (implementation), D-021 closed (Gemini), D-020 superseded (moondream).
