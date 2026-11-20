@@ -1,0 +1,17 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# data: raw and processed media are never committed
+data/raw/
+data/proc/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# model weights
+*.pt
+*.onnx
