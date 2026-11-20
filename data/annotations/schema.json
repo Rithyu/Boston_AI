@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local/vision_system/annotations/schema.json",
+  "title": "Labelled clip set",
+  "description": "Ground-truth event format for a synchronised multi-camera clip set. All event times are seconds relative to t0_unix. Zone polygons are image pixels at the working resolution (1280x720). Cross-reference checks (camera ids, zone ids, incident event ids, t_end <= duration_s) are enforced by models/schemas.py:ClipSet. See docs/EVENT_SCHEMA.md and docs/TESTING.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "clip_set_id", "site", "t0_unix", "duration_s", "cameras", "events", "incidents"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "clip_set_id": { "$ref": "#/$defs/id", "description": "e.g. wh026_first60s" },
+    "site": { "type": "string", "minLength": 1, "description": "e.g. Warehouse_026" },
+    "t0_unix": {
+      "type": "number",
+      "minimum": 946684800,
+      "description": "Unix time assigned to frame 0 of every camera. The cameras are synchronised, so one t0 serves all of them. Scene time of frame i = t0_unix + i / fps."
+    },
+    "duration_s": { "type": "number", "exclusiveMinimum": 0 },
+    "cameras": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/camera" }
+    },
+    "events": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/event" }
+    },
+    "incidents": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/incident" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,64}$" },
+    "point": {
+      "type": "array",
+      "prefixItems": [{ "type": "number", "minimum": 0 }, { "type": "number", "minimum": 0 }],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["zone_id", "name", "polygon"],
+      "properties": {
+        "zone_id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "polygon": {
+          "type": "array",
+          "minItems": 3,
+          "items": { "$ref": "#/$defs/point" },
+          "description": "Closed implicitly. (x, y) image pixels at working resolution."
+        }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["camera_id", "video", "fps", "world_xy", "heading_deg", "zones"],
+      "properties": {
+        "camera_id": { "$ref": "#/$defs/id", "description": "e.g. Camera_0000, matching the video file stem" },
+        "video": { "type": "string", "minLength": 1, "description": "Repo-relative path to the working-set video (data/proc/...)" },
+        "fps": { "type": "number", "exclusiveMinimum": 0 },
+        "world_xy": {
+          "type": "array",
+          "prefixItems": [{ "type": "number" }, { "type": "number" }],
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Camera ground-plane position in the calibration.json world frame"
+        },
+        "heading_deg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+        "zones": { "type": "array", "items": { "$ref": "#/$defs/zone" } }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event_id", "type", "source", "camera_ids", "t_start", "t_end", "object_ids", "zone_id", "severity"],
+      "properties": {
+        "event_id": { "$ref": "#/$defs/id" },
+        "type": {
+          "enum": [
+            "object_appearance",
+            "zone_entry",
+            "cross_camera_movement",
+            "stationary_object",
+            "zone_exit",
+            "object_interaction",
+            "visual_change",
+            "object_disappearance"
+          ]
+        },
+        "source": {
+          "enum": ["manual", "derived_from_ground_truth"],
+          "description": "manual = hand-labelled by a person watching the clip"
+        },
+        "camera_ids": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "t_start": { "type": "number", "minimum": 0, "description": "Seconds after t0_unix" },
+        "t_end": { "type": "number", "minimum": 0, "description": "Seconds after t0_unix; must exceed t_start" },
+        "object_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" },
+          "description": "Annotator-chosen names (e.g. person_A). Not tracker ids."
+        },
+        "zone_id": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }],
+          "description": "Required (non-null) for zone_entry and zone_exit"
+        },
+        "severity": { "enum": ["low", "medium", "high"] },
+        "notes": { "type": "string" },
+        "truncated": {
+          "type": "boolean",
+          "default": false,
+          "description": "True when the clip boundary cuts the event (it starts before the clip or ends after it), so its true duration is unknown. Still scored for hits; excluded from duration-accuracy metrics."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "enum": ["zone_entry", "zone_exit"] } } },
+          "then": { "properties": { "zone_id": { "$ref": "#/$defs/id" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "cross_camera_movement" } } },
+          "then": { "properties": { "camera_ids": { "minItems": 2 } } }
+        }
+      ]
+    },
+    "incident": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["incident_id", "event_ids", "same_object", "identity_status"],
+      "properties": {
+        "incident_id": { "$ref": "#/$defs/id" },
+        "event_ids": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "same_object": { "type": "boolean" },
+        "identity_status": {
+          "enum": ["tentative", "validated"],
+          "description": "Same field name and vocabulary as the system's identity_status (models/events.py:IdentityStatus); the values are statuses, not a confidence, so a label and a prediction are never compared across different words. validated means confirmed against ground truth with globally consistent ids, which this scene does not have, so wh026.json uses tentative. A separate field would be needed to record provenance."
+        }
+      }
+    }
+  }
+}

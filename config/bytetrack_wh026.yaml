@@ -1,0 +1,13 @@
+# ByteTrack config for Warehouse_026 at 5 fps. Starts as Ultralytics 8.4.215 bytetrack.yaml defaults;
+# tuning changes are recorded in docs/DECISIONS.md.
+tracker_type: bytetrack # (str) Tracker backend: bytetrack
+track_high_thresh: 0.25 # (float) First-stage match threshold; raise for cleaner tracks, lower to keep more
+track_low_thresh: 0.1 # (float) Second-stage threshold for low-score matches; balances recovery vs drift
+new_track_thresh: 0.25 # (float) Start a new track if no match ≥ this; higher reduces false tracks
+track_buffer: 30 # (int) Frames to keep lost tracks alive; higher handles occlusion, increases ID switches risk
+match_thresh: 0.9 # (float) Max association cost (1 - IoU, score-fused). 0.8 -> 0.9 (D-035): at 5 fps people move
+                  # further between frames, so overlap is lower; 0.9 joined fragments with no merges observed
+fuse_score: True # (bool) Fuse detection score with motion/IoU for matching; stabilizes weak detections
+class_aware: True # (bool, adapter option, not Ultralytics) one BYTETracker per class id, so a track only matches
+                  # detections of its own class (D-035). Ultralytics' ByteTrack is class-agnostic: at match 0.9 a
+                  # person's lost track was revived by a box detected where she stood (Camera_0001, ~42 s).

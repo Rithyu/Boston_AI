@@ -1,0 +1,57 @@
+# Trigger rules (agents/trigger_agent.py). Every rule is per-camera: it sees one camera's
+# tracks and emits candidates with exactly one camera_id (D-030). Cross-camera claims belong to
+# the correlation service.
+#
+# These values were fixed before the first scored run and are not tuned to the answer key.
+# priority (0 = most urgent) orders candidates at the Trigger->Router boundary and in the Reasoner
+# queue; it decides which candidates get a VLM call when not all can (D-040, set by the owner
+# 2026-11-20). It does not affect what the Trigger emits or how candidates are scored.
+# Changing one is a DECISIONS.md entry (D-036).
+#
+# class_filter: list of detector labels the rule considers. Empty = any class (class-agnostic by
+# design, D-029). Bare person-stationary is too common to be an actionable production alert;
+# production would set a non-person filter, gate by zone, or use a much longer dwell.
+
+event_window_s: 2.0       # W. Transition events (appearance, disappearance, zone entry/exit) span W
+                          # seconds from the transition, matching the labelling convention
+                          # "start = first visible, end = complete".
+
+appearance:
+  enabled: true
+  priority: 5
+  class_filter: []
+  min_frames: 3           # the track must be matched in >= this many frames within W, else it is
+                          # flicker and no event fires. Tracks present in a camera's first frame are
+                          # pre-existing, not appearances.
+
+disappearance:
+  enabled: true
+  priority: 5
+  class_filter: []
+  min_frames: 3           # only confirmed tracks (seen in >= this many frames) can disappear
+  gone_after_s: 6.0       # declared gone after this long unmatched: the tracker's own buffer
+                          # (track_buffer 30 frames at 5 fps), so a short occlusion never fires.
+                          # Emission is late; the interval is [last seen, last seen + W].
+
+zone:
+  enabled: true
+  priority: 1               # entry and exit
+  class_filter: []
+  confirm_frames: 2       # bottom-centre inside (or outside, for exit) for this many consecutive
+                          # frames before the crossing counts, to absorb box jitter at the edge.
+                          # A track must have been seen on the other side first: a track born inside
+                          # a zone has not entered it.
+
+stationary:
+  enabled: true
+  priority: 3
+  class_filter: []        # Phase 2 parameter (D-029). Empty = any class.
+  dwell_s: 5.0            # T. A still window must span T. Must be shorter than the episode or no
+                          # alert fires: T < 9.6 s on this key (person_D, D-032).
+  eps_frac: 0.2           # still = every bottom-centre in the window within eps_frac * median box
+                          # height of the window mean. Relative, so it scales with distance.
+  # Emission: at dwell end (motion resumes, track gone, or stream end), spanning the full episode.
+  # t_start is backdated to the start of the first still window, i.e. when motion stopped. If the
+  # track was already still at its first observation, t_start falls back to that observation and
+  # supporting_values.start_observed = 0. supporting_values.alert_unix = when the alert fired
+  # (first still window complete). A candidate cannot describe the future (D-032).

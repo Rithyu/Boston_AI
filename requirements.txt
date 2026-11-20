@@ -1,0 +1,22 @@
+# Python 3.12, Windows. External requirement: FFmpeg on PATH (ffmpeg, ffprobe).
+# Versions are lower bounds verified against the project .venv on 2026-11-19.
+
+# Phase 0: schemas, config, tests
+pydantic>=2.7,<3
+pydantic-settings>=2.3,<3
+numpy>=1.26
+jsonschema>=4.22,<5
+pytest>=8
+
+# Phase 1-2: video and perception (already present in .venv)
+opencv-python>=4.10
+torch>=2.3            # CPU build on this machine; no CUDA device present
+ultralytics>=8.4      # YOLO + ByteTrack. AGPL-3.0, see docs/DECISIONS.md D-007
+lap>=0.5.12           # ByteTrack assignment (else Ultralytics pip-installs it at runtime)
+onnx>=1.16            # ONNX export for detector benchmarks (D-023)
+
+# Phase 4: VLM clients
+httpx>=0.27
+
+# Phase 6: dashboard
+streamlit>=1.40

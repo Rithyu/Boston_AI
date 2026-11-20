@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "clip_set_id": "SYNTHETIC_TEST_FIXTURE",
+  "site": "fixture - not real labels",
+  "t0_unix": 1767225600.0,
+  "duration_s": 60.0,
+  "cameras": [
+    {
+      "camera_id": "Camera_0000",
+      "video": "data/proc/wh026_first60s/Camera_0000.mp4",
+      "fps": 10.0,
+      "world_xy": [1.0, 2.0],
+      "heading_deg": 90.0,
+      "zones": [
+        { "zone_id": "dock", "name": "Loading dock", "polygon": [[100, 400], [500, 400], [500, 700], [100, 700]] }
+      ]
+    },
+    {
+      "camera_id": "Camera_0001",
+      "video": "data/proc/wh026_first60s/Camera_0001.mp4",
+      "fps": 10.0,
+      "world_xy": [8.0, 2.0],
+      "heading_deg": 270.0,
+      "zones": []
+    }
+  ],
+  "events": [
+    {
+      "event_id": "ev_appear",
+      "type": "object_appearance",
+      "source": "manual",
+      "camera_ids": ["Camera_0000"],
+      "t_start": 3.0,
+      "t_end": 5.0,
+      "object_ids": ["person_A"],
+      "zone_id": null,
+      "severity": "low"
+    },
+    {
+      "event_id": "ev_zone",
+      "type": "zone_entry",
+      "source": "manual",
+      "camera_ids": ["Camera_0000"],
+      "t_start": 10.0,
+      "t_end": 12.0,
+      "object_ids": ["person_A"],
+      "zone_id": "dock",
+      "severity": "medium"
+    },
+    {
+      "event_id": "ev_cross",
+      "type": "cross_camera_movement",
+      "source": "manual",
+      "camera_ids": ["Camera_0000", "Camera_0001"],
+      "t_start": 20.0,
+      "t_end": 26.0,
+      "object_ids": ["person_A"],
+      "zone_id": null,
+      "severity": "medium"
+    }
+  ],
+  "incidents": [
+    { "incident_id": "inc_1", "event_ids": ["ev_zone", "ev_cross"], "same_object": true, "identity_status": "tentative" }
+  ]
+}
