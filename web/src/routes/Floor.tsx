@@ -7,7 +7,7 @@ import { cam, typeName, outcome, VERDICT_COLOR } from "../lib/format";
 import { useReveal } from "../lib/motion";
 import { useRun } from "../lib/run";
 import Player, { type Seek } from "../player/Player";
-import { SiteMap, Legend } from "../charts/charts";
+import { Legend, SiteMap, type MapLayers } from "../charts/charts";
 import { Chip, Empty, ErrorPanel, Hero, Loading, Stat, Tentative, Verdict } from "../components/ui";
 
 type Filter = "all" | "sent" | "incidents";
@@ -103,7 +103,7 @@ export default function Floor() {
                     <div className="chips meta">
                       <button className="btn sm" onClick={() => jump(e)}
                               aria-label={`Seek to ${e.t_start.toFixed(1)} s and follow ${e.tracks.join(", ")}`}>Seek</button>
-                      <Link className="go" to={`/events/${e.event_id}`}>details</Link>
+                      <Link className="go" to={`/events/${e.event_id}`}>Details</Link>
                     </div>
                   </div>
                 </div>
@@ -116,18 +116,34 @@ export default function Floor() {
   );
 }
 
+const LAYERS: { key: keyof MapLayers; label: string; color: string }[] = [
+  { key: "points", label: "Ground points", color: "var(--series-1)" },
+  { key: "tracks", label: "Floor-plane tracks (G)", color: "var(--series-1)" },
+  { key: "links", label: "Incident links", color: "var(--tentative)" },
+];
+
 function FloorMap({ now, onTime }: { now: number; onTime: (t: number) => void }) {
   const { api, run } = useRun();
+  const [layers, setLayers] = useState<MapLayers>({ points: true, tracks: true, links: true });
   const map = useApi<MapData>(api("/map"));
   const span = run ? Math.max(...Object.values(run.frames), 1) / run.fps : 60;
   if (map.error) return <ErrorPanel error={map.error} what="the site map could not be drawn" />;
   if (!map.data) return <Loading what="Loading map" />;
+  const hasTracks = !!map.data.global_tracks;
   return (
     <div>
       <Legend items={[{ label: "Person (ground point)", color: "var(--series-1)" }, { label: "Other class", color: "var(--series-4)" },
-                      ...(map.data.global_tracks ? [{ label: "Floor-plane track (G id) · TENTATIVE", color: "var(--series-1)" }] : []),
-                      { label: "Incident link · TENTATIVE", color: "var(--tentative)", dashed: true }]} />
-      <SiteMap data={map.data} now={now} />
+                      ...(hasTracks ? [{ label: "Floor-plane track (G id)", color: "var(--series-1)" }] : []),
+                      { label: "Incident link", color: "var(--tentative)", dashed: true }]} />
+      <div className="cluster mb-3" role="group" aria-label="Map layers">
+        {LAYERS.filter((l) => l.key !== "tracks" || hasTracks).map((l) => (
+          <button key={l.key} className="btn sm" aria-pressed={layers[l.key]} title={layers[l.key] ? `Hide ${l.label.toLowerCase()}` : `Show ${l.label.toLowerCase()}`}
+                  onClick={() => setLayers((v) => ({ ...v, [l.key]: !v[l.key] }))}>
+            <i className="swatch" style={{ background: l.color, ...(l.key === "links" ? { outline: "1px dashed var(--tentative)" } : {}) }} aria-hidden />{l.label}
+          </button>))}
+        <span className="muted fs-sm">Floor-plane tracks and incident links are TENTATIVE: joined by position and timing, never by appearance.</span>
+      </div>
+      <SiteMap data={map.data} now={now} layers={layers} />
       <div className="player"><div className="bar">
         <input type="range" min={0} max={span} step={0.2} value={now} aria-label="Map time"
                onChange={(e) => onTime(+e.target.value)} />

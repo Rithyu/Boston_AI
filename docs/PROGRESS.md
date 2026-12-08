@@ -81,6 +81,12 @@ Reports `identity_stepped_cpu_20261208-120420_20261208-120600.json` and the MPS 
 5 matched events in one global id (G3); person_B 1 of 1 (G5); person_D 1 of 1 (G11); person_C 2 of 5 (G1, G5, G6).
 G5 holds person_B and person_C (the scorer's identity-agnostic match, D-066). Evaluation only.
 
+### Floor map layers
+The site map has switches for ground points, floor-plane tracks (G) and incident links (all on by default; the map's
+extent does not change when a layer is hidden). With 16 incident links the G tracks were hard to read; hiding the
+links fixes that. Checked in the browser at 1920×1080. The web bundle (537 kB, 169 kB gzip) was left in one piece:
+`vite.config.ts` sets the warning limit at 900 kB, and it is served from localhost.
+
 ### Does not work / not done
 - Run live in the app was not pressed with YOLOE; `main.py live` was run instead (above).
 - **Windows not run.** It needs the baked weights file copied (README); no platform code was added.

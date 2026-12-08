@@ -252,11 +252,15 @@ export function StepLines({ series, height = 280, xLabel, yLabel, linear = false
 }
 
 // ------------------------------------------------------------------------------------------ site map
-export function SiteMap({ data, now, children }: {
+export interface MapLayers { points: boolean; tracks: boolean; links: boolean }
+const ALL_LAYERS: MapLayers = { points: true, tracks: true, links: true };
+
+export function SiteMap({ data, now, layers = ALL_LAYERS, children }: {
   data: { cameras: { camera_id: string; x: number; y: number; heading_deg: number }[]; region: [number, number][];
           points: { label: string; x: number; y: number; t_s: number }[]; links: { incident_id: string; path: [number, number][] }[];
           global_tracks?: { gid: string; label: string; path: [number, number, number][] }[] | null };
   now?: number; // scene seconds: draw points up to now, the last 3 s bright
+  layers?: MapLayers; // which layers to draw; the extent stays the same so the map does not jump
   children?: ReactNode;
 }) {
   const [box, W] = useWidth();
@@ -272,12 +276,12 @@ export function SiteMap({ data, now, children }: {
   return (
     <div ref={box}><svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="site map: cameras, ground tracks, tentative incident links">
       <polygon points={data.region.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="var(--accent)" fillOpacity={0.05} stroke="var(--line-strong)" strokeDasharray="4 6" />
-      {data.points.filter((p) => now === undefined || p.t_s <= now).map((p, i) => {
+      {layers.points && data.points.filter((p) => now === undefined || p.t_s <= now).map((p, i) => {
         const fresh = now !== undefined && now - p.t_s <= 3;
         return <circle key={i} cx={X(p.x)} cy={Y(p.y)} r={fresh ? 5 : 2.6} fill={p.label === "person" ? "var(--series-1)" : "var(--series-4)"} opacity={fresh ? 0.95 : 0.3} />;
       })}
       {/* floor-plane tracks (D-066): one line per global id up to now, labelled at its newest point; identity tentative */}
-      {(data.global_tracks ?? []).map((g) => {
+      {layers.tracks && (data.global_tracks ?? []).map((g) => {
         const pts = g.path.filter((p) => now === undefined || p[0] <= now);
         if (pts.length < 2) return null;
         const last = pts[pts.length - 1], active = now !== undefined && now - last[0] <= 1;
@@ -289,7 +293,7 @@ export function SiteMap({ data, now, children }: {
           </g>
         );
       })}
-      {data.links.map((l) => (
+      {layers.links && data.links.map((l) => (
         <polyline key={l.incident_id} points={l.path.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="none" stroke="var(--tentative)" strokeWidth={2.5} strokeDasharray="7 6" />
       ))}
       {data.cameras.map((c) => {

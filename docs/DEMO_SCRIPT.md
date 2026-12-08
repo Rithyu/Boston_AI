@@ -32,7 +32,8 @@ Say every number off the screen; never from memory. If a screen says "not measur
   open-vocabulary detector with this vocabulary baked in, D-065), each person box with its floor-plane id, for example
   **G3 · person 18**. Say: "G3 is one track on the floor plane, followed across the cameras that see it. It is
   tentative: joined by position, never by appearance." Then the alert rail filling up.
-- Optional: **Map** shows the G tracks as lines on the floor with the cameras' positions.
+- Optional: **Map** shows the G tracks as lines on the floor with the cameras' positions. Switch off **Incident
+  links** to see the tracks clearly.
 - Read the hero sentence: how many recorded answers were used and how many requests had **no recorded answer**.
   Say: "A request the recording never answered is skipped and counted, never invented."
 
