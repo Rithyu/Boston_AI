@@ -157,3 +157,19 @@ def test_ids_are_never_reissued_while_another_tracker_is_constructed(tmp_path):
         assert len(ids) == len(set(ids)), f"duplicate ids in one frame: {ids}"
         seen = ids
     assert len(set(seen)) == 3
+
+
+def test_unavailable_device_fails_loudly_never_falls_back(monkeypatch):
+    import torch
+
+    from services.detector import DeviceUnavailable, check_device
+
+    check_device("cpu")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(DeviceUnavailable):
+        check_device("cuda")
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
+    with pytest.raises(DeviceUnavailable):
+        check_device("mps")
+    with pytest.raises(DeviceUnavailable):
+        check_device("gpu")

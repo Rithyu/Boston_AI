@@ -25,7 +25,8 @@ from services.tracker import ByteTrackTracker
 from services.vlm_service import MockVLMBackend, VLMUnavailable
 
 S = Settings()
-RUN = S.data_path("proc/scenestates/stepped_20261119-232536")
+# The run is set by VS_REFERENCE_RUN, else the newest stepped_* recording on this machine (D-046).
+RUN = S.reference_run_dir or S.scenestates_dir / "<no stepped_* run recorded>"
 pytestmark = [pytest.mark.needs_data,
               pytest.mark.skipif(not RUN.exists(), reason=f"recorded SceneStates not at {RUN}")]
 
@@ -68,6 +69,17 @@ def run(pipe, runs, evidence):
         evidence.close()
 
 
+def offline_candidates(runs):
+    """The Trigger's output for `runs` with the current tracker, as `main.py trigger --retrack` computes it."""
+    from agents.trigger_agent import run_trigger
+    from infrastructure.scenestate_store import replay_tracking
+
+    retracked = replay_tracking(runs, lambda cam: ByteTrackTracker(
+        cam, config=S.tracker_config_resolved, image_size=(S.working_width, S.working_height)))
+    scene = FileAnnotationSource(S.clip_set_path, S.data_root).load_scene()
+    return run_trigger(TrackRuleTrigger(TriggerConfig.from_file(S.triggers_path), scene), retracked)
+
+
 def candidates(seen):
     return [m for t, m in seen if t == "candidates.memory"]
 
@@ -86,7 +98,9 @@ def test_total_cloud_unavailability_for_the_full_run_completes_with_events_recor
     assert pipe.fast.ticks == 300 and pipe.fast.max_blocked_s < 1.0 / fps
     cands = candidates(seen)
     st = final_statuses(memory, cands)
-    assert len(st) == len(cands) == 91  # every candidate recorded
+    # every candidate recorded. The count belongs to the recording (91 on the Windows run, 90 on the Mac run,
+    # D-046), so it is taken from the offline Trigger over the same run, an independent path.
+    assert len(st) == len(cands) == len(offline_candidates(runs))
     assert set(st.values()) <= FINAL     # and none left half-done
     assert sum(s is EventStatus.VERIFIED for s in st.values()) > 0  # local reasoning carried on
     assert all(r.backend == "local" for r in pipe.routing_log)       # the cloud was never chosen while down

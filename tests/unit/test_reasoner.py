@@ -148,3 +148,50 @@ def test_text_mode_prompt_is_the_question_only():
 def test_an_empty_answer_is_a_bad_response_not_a_description():
     r = go(reasoner(local=MockVLMBackend(BackendKind.LOCAL, text="  \n")).reason(request()))
     assert r.error.startswith("bad_response:") and r.description is None
+
+
+def test_parse_answer_accepts_bare_strings_for_inferences_and_observations():
+    """qwen2.5vl:3b (bench 2026-12-07, D-053) writes inferences as plain strings. The answer used to be dropped
+    whole, observations included; a bare string now becomes the item's text and nothing else is invented."""
+    raw = ('{"description": "A person is standing in an aisle.", '
+           '"observations": [{"text": "A person is standing.", "object_label": "person", "count": 1}, "Boxes on shelves"], '
+           '"inferences": ["The person is likely waiting."], "confidence": 0.9, "uncertainty": "uncertain"}')
+    a = parse_answer(raw)
+    assert a is not None
+    assert [(o.text, o.object_label, o.count) for o in a.observations] == [
+        ("A person is standing.", "person", 1), ("Boxes on shelves", None, None)]
+    assert [i.text for i in a.inferences] == ["The person is likely waiting."]
+
+
+def test_parse_answer_reads_a_null_string_label_as_no_label():
+    """qwen2.5vl:3b copied the prompt's '<person|...|null>' as the string "null" (D-053); it is no label."""
+    a = parse_answer('{"observations": [{"text": "shelves", "object_label": "null"}, '
+                     '{"text": "x", "object_label": " None "}, {"text": "y", "object_label": "person"}]}')
+    assert [o.object_label for o in a.observations] == [None, None, "person"]
+
+
+def test_parse_answer_keeps_an_observation_whose_count_is_not_a_number():
+    """gemma3:4b wrote "count": "multiple" (bench 2026-12-07, D-055); the whole answer was dropped. The observation
+    is kept with no count: a word is not a number, and none is invented."""
+    a = parse_answer('{"observations": [{"text": "boxes", "object_label": "box", "count": "multiple"}, '
+                     '{"text": "two people", "object_label": "person", "count": 2}, '
+                     '{"text": "a pallet", "object_label": "pallet", "count": "1"}, '
+                     '{"text": "x", "object_label": "box", "count": -3}, {"text": "y", "object_label": "box", "count": 2.5}]}')
+    assert a is not None
+    assert [(o.object_label, o.count) for o in a.observations] == [
+        ("box", None), ("person", 2), ("pallet", 1), ("box", None), ("box", None)]
+
+
+def test_an_unrecorded_prompt_in_a_replay_is_a_failed_call_not_a_down_backend():
+    from agents.reasoner_agent import SYSTEM_PROMPT, user_prompt
+    from services.vlm_service import RecordedAnswer, RecordedVLMBackend, prompt_key
+
+    req = request()
+    rec = RecordedAnswer(key=prompt_key(SYSTEM_PROMPT, user_prompt(req)), text='{"description": "d", "observations": '
+                         '[], "inferences": [], "uncertainty": "uncertain"}', model="gemma3:4b", latency_ms=1.0,
+                         json_mode=True, backend=BackendKind.LOCAL, run_id="r", event_id="e")
+    rs = reasoner(local=RecordedVLMBackend(BackendKind.LOCAL, [rec]))
+    first = go(rs.reason(req))
+    assert first.error is None and first.model == "recorded:gemma3:4b" and first.description == "d"
+    again = go(rs.reason(req))  # its one recorded answer is used up
+    assert again.error.startswith("not_recorded:") and rs.available[BackendKind.LOCAL] is True

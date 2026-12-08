@@ -27,6 +27,19 @@ def _summ(xs: list[float]) -> dict:
     return {"n": s.n, "p50": s.p50, "p99": s.p99}
 
 
+def detector_profile(detector) -> dict:  # type: ignore[no-untyped-def]
+    """What produced the detector timings, read from the detector object itself (not the config default, which a
+    --device flag overrides). A field the detector does not expose is None."""
+    try:
+        import torch
+        threads = torch.get_num_threads()
+    except Exception:  # noqa: BLE001 - never invent a thread count
+        threads = None
+    return {"device": getattr(detector, "device", None), "imgsz": getattr(detector, "imgsz", None),
+            "conf": getattr(detector, "conf", None), "weights": getattr(detector, "weights_name", None),
+            "torch_threads": threads}
+
+
 def models_used(routing_log) -> dict[str, int]:  # type: ignore[no-untyped-def]
     """Which backend/model actually answered, as the provider reported it (Gemini: modelVersion)."""
     return dict(Counter(f"{r.backend}:{r.model}" for r in routing_log if r.outcome == "ok" and r.model))
@@ -44,12 +57,14 @@ def latency_by_backend(routing_log) -> dict[str, dict]:  # type: ignore[no-untyp
     return out
 
 
-async def run_live(settings, video, detector, perception, slow: str) -> int:  # type: ignore[no-untyped-def]
-    from agents.stub_agents import InMemoryMemory, StubReasoner, StubRouter, StubVerifier
+async def run_live(settings, video, detector, perception, slow: str, db=None) -> int:  # type: ignore[no-untyped-def]
+    """db: optional SQLite path (Phase 5). Memory then persists there, with the run recorder alongside."""
+    from agents.stub_agents import InMemoryMemory, StubReasoner, StubRouter
+    from agents.verifier_agent import TrackFactVerifier
     from agents.trigger_agent import TrackRuleTrigger, TriggerConfig
     from infrastructure.annotations import FileAnnotationSource
     from infrastructure.event_bus import CHANNELS, EventBus
-    from infrastructure.machine_condition import SuspendWatch, sample_before_run
+    from infrastructure.machine_condition import SuspendWatch, sample_before_run, machine_profile
     from infrastructure.orchestrator import Pipeline, Tracer
 
     scene = FileAnnotationSource(settings.clip_set_path, settings.data_root).load_scene()
@@ -84,9 +99,22 @@ async def run_live(settings, video, detector, perception, slow: str) -> int:  # 
         for f, s in zip(frames, states):
             e2e.append((s.emitted_at_perf - f.available_perf) * 1000)
 
+    recorder = None
+    if db is not None:
+        from pathlib import Path
+
+        from infrastructure.run_recorder import RunRecorder, new_run_id
+        from infrastructure.run_recorder import open_memory
+
+        memory = open_memory(settings, Path(db), new_run_id(f"live_{slow}_realtime"), fps, "realtime")
+        recorder = RunRecorder(memory, settings.status_interval_s)
+        bus = EventBus(CHANNELS, log_capacity=settings.bus_log_capacity, observer=recorder.observe)
+    else:
+        memory = InMemoryMemory(settings.memory_short_term_s, fps)
+        bus = EventBus(CHANNELS, log_capacity=settings.bus_log_capacity)
     pipe = Pipeline(perception=perception, trigger=TrackRuleTrigger(TriggerConfig.from_file(settings.triggers_path), scene),
-                    router=router, reasoner=reasoner, verifier=StubVerifier(),
-                    memory=InMemoryMemory(settings.memory_short_term_s, fps), bus=EventBus(CHANNELS, log_capacity=settings.bus_log_capacity),
+                    router=router, reasoner=reasoner, verifier=TrackFactVerifier(detector.labels),
+                    memory=memory, bus=bus,
                     tracer=Tracer(settings.bus_log_capacity), status_interval_s=settings.status_interval_s,
                     cloud_calls_remaining=settings.router_max_cloud_calls_per_run,
                     budget_remaining_usd=settings.router_max_cost_usd_per_run, on_states=on_states)
@@ -100,9 +128,16 @@ async def run_live(settings, video, detector, perception, slow: str) -> int:  # 
     print(condition.line())
     suspend = SuspendWatch().start()
     t = time.perf_counter()
+    if recorder is not None:  # stated from the start; the full report replaces it at the end
+        memory.put_artifact("run", {"mode": mode, "condition": condition.to_dict(), "machine": machine_profile(),
+                                    "in_progress": True})
+        recorder.attach(bus, pipe.tracer, pipe.status)
+        recorder.start()
     try:
         await pipe.run(frames())
     finally:
+        if recorder is not None:
+            await recorder.stop(pipe.routing_log)
         suspend.stop()
         await video.aclose()
         if evidence is not None:
@@ -114,7 +149,8 @@ async def run_live(settings, video, detector, perception, slow: str) -> int:  # 
     st = video.stats()
     log = pipe.routing_log
     report = {
-        "mode": mode, "condition": condition.to_dict(), "suspend": suspend.to_dict(), "wall_s": wall,
+        "mode": mode, "condition": condition.to_dict(), "machine": machine_profile(), "suspend": suspend.to_dict(), "wall_s": wall,
+        "detector": detector_profile(detector),
         "perception": {"batches": pipe.fast.ticks, "detect_batch_ms": _summ(detect[3:]), "e2e_ms": _summ(e2e[12:]),
                        "max_held_up_ms": pipe.fast.max_blocked_s * 1000,
                        "dropped_per_camera": {c: st[c].dropped for c in video.camera_ids},
@@ -142,5 +178,10 @@ async def run_live(settings, video, detector, perception, slow: str) -> int:  # 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(f"report: {out}")
+    if recorder is not None:
+        memory.put_artifact("run", {k: v for k, v in report.items() if k not in ("routing_log", "config")})
+        left = memory.close()
+        print(f"memory: run {memory.run_id} written to {db}"
+              + (f"; {left['waiting_for_parent']} messages never matched a stored parent" if left["waiting_for_parent"] else ""))
     return 0
 

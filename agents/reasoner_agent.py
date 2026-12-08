@@ -23,7 +23,7 @@ import json
 import re
 import time
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from agents.base import ReasonerAgent
 from infrastructure.evidence_store import EvidenceStore
@@ -51,16 +51,46 @@ TEXT_SYSTEM_PROMPT = (
 )
 
 
-class _Obs(BaseModel):
+class _Item(BaseModel):
     model_config = ConfigDict(extra="ignore")
     text: str = Field(min_length=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _bare_string(cls, v):  # type: ignore[no-untyped-def]
+        """qwen2.5vl:3b writes items as plain strings (D-053): the string is the text, nothing else is filled in."""
+        return {"text": v} if isinstance(v, str) else v
+
+
+class _Obs(_Item):
     object_label: str | None = None
     count: int | None = Field(default=None, ge=0)
 
+    @field_validator("count", mode="before")
+    @classmethod
+    def _whole_number(cls, v):  # type: ignore[no-untyped-def]
+        """gemma3:4b wrote "count": "multiple" (D-055). Anything that is not a whole number >= 0 (a word, a
+        fraction, a negative) becomes no count; the observation itself is kept. Digits in a string are read."""
+        if isinstance(v, bool):
+            return None
+        if isinstance(v, str):
+            v = v.strip()
+            return int(v) if v.isdigit() else None
+        if isinstance(v, float):
+            return int(v) if v.is_integer() and v >= 0 else None
+        if isinstance(v, int):
+            return v if v >= 0 else None
+        return None
 
-class _Inf(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    text: str = Field(min_length=1)
+    @field_validator("object_label")
+    @classmethod
+    def _null_word(cls, v: str | None) -> str | None:
+        """qwen2.5vl:3b copied the prompt's '|null>' as the string "null" (D-053): that is no label."""
+        return None if v is None or v.strip().lower() in ("", "null", "none") else v
+
+
+class _Inf(_Item):
+    pass
 
 
 class _Answer(BaseModel):

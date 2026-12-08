@@ -24,6 +24,24 @@ from pydantic import BaseModel, ConfigDict, Field
 from models.messages import BoundingBox
 
 
+def coco_labels() -> list[str]:
+    """The 80 COCO class names in class-id order, read from the Ultralytics package's own coco.yaml.
+
+    No weights are loaded and nothing is downloaded. yolo11n.pt is COCO-trained; that its names equal this
+    list is checked by a test against the real weights (tests/unit/test_verifier.py). The Verifier uses it to
+    tell "no track of a class the detector knows" (evidence of absence) from "a class the detector cannot see".
+    """
+    import importlib.util
+
+    import yaml
+
+    spec = importlib.util.find_spec("ultralytics")
+    if spec is None or not spec.submodule_search_locations:
+        raise ModuleNotFoundError("ultralytics is not installed")
+    names = yaml.safe_load((Path(spec.submodule_search_locations[0]) / "cfg/datasets/coco.yaml").read_text())["names"]
+    return [names[k] for k in sorted(names)]
+
+
 class RawDetection(BaseModel):
     """Detector output before Perception wraps it in an ObjectDetection message."""
 
@@ -66,6 +84,29 @@ def boxes_to_detections(xyxy: np.ndarray, conf: np.ndarray, cls: np.ndarray, nam
     return out
 
 
+class DeviceUnavailable(RuntimeError):
+    """The configured detector device does not exist on this machine. Never silently fall back: a
+    report labelled mps must have run on mps."""
+
+
+def check_device(device: str) -> None:
+    """Raise DeviceUnavailable unless torch can run on `device` here."""
+    import torch
+
+    if device == "cpu":
+        return
+    if device == "mps":
+        mps = getattr(torch.backends, "mps", None)
+        if mps is None or not mps.is_available():
+            raise DeviceUnavailable("VS_DETECTOR_DEVICE=mps but torch reports MPS unavailable on this machine")
+        return
+    if device == "cuda" or device.startswith("cuda:"):
+        if not torch.cuda.is_available():
+            raise DeviceUnavailable(f"VS_DETECTOR_DEVICE={device} but torch.cuda.is_available() is False")
+        return
+    raise DeviceUnavailable(f"unknown detector device {device!r}; use cpu, mps or cuda")
+
+
 class YoloDetector(Detector):
     """Ultralytics YOLO in predict mode. Tracking is done separately per
     camera (services/tracker.py); see docs/DECISIONS.md D-022 for why
@@ -84,6 +125,7 @@ class YoloDetector(Detector):
         import torch
         from ultralytics import YOLO
 
+        check_device(device)
         if torch_threads is not None:
             torch.set_num_threads(torch_threads)
         self._model = YOLO(str(weights), task="detect")

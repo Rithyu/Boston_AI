@@ -22,7 +22,8 @@ from models.events import AgentName, AgentState, EventStatus, EventType, RouteCh
 from services.tracker import ByteTrackTracker
 
 S = Settings()
-RUN = S.data_path("proc/scenestates/stepped_20261119-232536")
+# The run is set by VS_REFERENCE_RUN, else the newest stepped_* recording on this machine (D-046).
+RUN = S.reference_run_dir or S.scenestates_dir / "<no stepped_* run recorded>"
 pytestmark = [pytest.mark.needs_data,
               pytest.mark.skipif(not RUN.exists(), reason=f"recorded SceneStates not at {RUN}")]
 
@@ -148,3 +149,39 @@ def test_on_states_hook_sees_every_batch():
     pipe.on_states = lambda frames, states, handed, done: calls.append((len(frames), len(states), done >= handed))
     asyncio.run(pipe.run(recorded_batches(runs)))
     assert len(calls) == 300 and all(f == s == 4 and ok for f, s, ok in calls)
+
+
+class ClaimingReasoner(StubReasoner):
+    """Canned claims, so the real Verifier has something to check against the recorded tracks."""
+
+    async def reason(self, request):
+        from models.events import ClaimKind, UncertaintyLevel
+        from models.messages import Claim
+
+        r = await super().reason(request)
+        cam = request.evidence[0].camera_id
+        claims = [Claim(kind=ClaimKind.OBSERVATION, text="a worker", camera_id=cam, object_label="worker"),
+                  Claim(kind=ClaimKind.OBSERVATION, text="a bicycle", camera_id=cam, object_label="bicycle"),
+                  Claim(kind=ClaimKind.INFERENCE, text="restocking", camera_id=cam, object_label="person")]
+        return r.model_copy(update={"claims": claims, "uncertainty": UncertaintyLevel.CONFIDENT})
+
+
+def test_the_real_verifier_checks_claims_against_recorded_tracks():
+    """Step 2: TrackFactVerifier in the six-agent pipeline. No bicycle is tracked in the wh026 recording (YOLO does
+    track a 'truck' on Camera_0000, so 'truck' would not do), so every result is unsupported; the worker claim is
+    checked against person tracks; the inference is never supported."""
+    from agents.verifier_agent import TrackFactVerifier
+    from models.events import VerificationVerdict as V
+    from services.detector import coco_labels
+
+    ver = TrackFactVerifier(coco_labels())
+    pipe, memory, bus, seen, runs, fps = build(reasoner=ClaimingReasoner(), verifier=ver)
+    asyncio.run(pipe.run(recorded_batches(runs)))
+    results = [m for t, m in seen if t == "verification_results"]
+    assert results and ver.verified == len(results)
+    for v in results:
+        assert v.verdict is V.UNSUPPORTED
+        worker, bicycle, inference = v.checks
+        assert worker.verdict in (V.SUPPORTED, V.UNSUPPORTED) and bicycle.verdict is V.UNSUPPORTED
+        assert inference.verdict is not V.SUPPORTED
+    assert sum(c.verdict is V.SUPPORTED for v in results for c in v.checks) > 0

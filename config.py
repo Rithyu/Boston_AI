@@ -16,7 +16,6 @@ Paths (D-017). Every path is resolved HERE, once. No other module builds a path.
 
 from __future__ import annotations
 
-from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
@@ -47,6 +46,10 @@ class Settings(BaseSettings):
     weights_subpath: str = "weights/yolo11n.pt"
     annotated_subdir: str = "proc/annotated"
     scenestates_subdir: str = "proc/scenestates"
+    reference_run: str | None = Field(
+        default=None, description="Recorded SceneState run (a directory name under scenestates_subdir) that the "
+                                  "needs_data integration tests replay. None = the newest stepped_* run. The Windows "
+                                  "runs were stepped_20261119-232536; each machine records its own")
     candidates_subdir: str = "proc/candidates"
     reports_subdir: str = "proc/reports"
     db_subpath: str = "proc/memory.db"
@@ -54,7 +57,6 @@ class Settings(BaseSettings):
 
     # ---- repo-relative paths ---------------------------------------------
     clip_set_file: str = "data/annotations/wh026.json"
-    annotation_schema_file: str = "data/annotations/schema.json"
     triggers_file: str = "config/triggers.yaml"
     tracker_config: str = "config/bytetrack_wh026.yaml"  # repo path, or an Ultralytics built-in name
 
@@ -78,7 +80,9 @@ class Settings(BaseSettings):
     # ---- perception ----------------------------------------------------------
     detector_imgsz: int = Field(default=640, ge=160, le=1280)
     detector_conf: float = Field(default=0.25, ge=0, le=1)
-    detector_device: str = "cpu"
+    detector_device: Literal["cpu", "mps", "cuda"] = Field(
+        default="cpu", description="cpu everywhere; mps on Apple Silicon; cuda on NVIDIA. An unavailable device fails "
+                                   "loudly at detector start, never silently falls back (services/detector.py)")
     detector_torch_threads: int | None = Field(default=None, ge=1, description="None = torch default")
 
     # ---- local VLM (Ollama-compatible) ---------------------------------------
@@ -180,6 +184,15 @@ class Settings(BaseSettings):
         return self.data_path(self.scenestates_subdir)
 
     @property
+    def reference_run_dir(self) -> Path | None:
+        """The recorded run the integration tests replay, or None if none is recorded on this machine."""
+        if self.reference_run:
+            return self.scenestates_dir / self.reference_run
+        runs = sorted(self.scenestates_dir.glob("stepped_*")) if self.scenestates_dir.is_dir() else []
+        runs = [r for r in runs if (r / "meta.json").is_file()]
+        return runs[-1] if runs else None
+
+    @property
     def candidates_dir(self) -> Path:
         return self.data_path(self.candidates_subdir)
 
@@ -200,10 +213,6 @@ class Settings(BaseSettings):
         return self.repo_path(self.clip_set_file)
 
     @property
-    def annotation_schema_path(self) -> Path:
-        return self.repo_path(self.annotation_schema_file)
-
-    @property
     def triggers_path(self) -> Path:
         return self.repo_path(self.triggers_file)
 
@@ -221,8 +230,3 @@ class Settings(BaseSettings):
         data = self.model_dump(mode="json", exclude={"vlm_cloud_api_key"})
         data["vlm_cloud_api_key_configured"] = self.vlm_cloud_api_key is not None
         return data
-
-
-@lru_cache(maxsize=1)
-def get_settings() -> Settings:
-    return Settings()

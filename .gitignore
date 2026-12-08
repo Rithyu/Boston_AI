@@ -11,7 +11,15 @@ data/proc/
 *.db-journal
 *.db-wal
 *.db-shm
+# the one exception: the test fixture database (CLAUDE.md), built by `main.py build-fixture`
+!tests/fixtures/wh026.db
 
 # model weights
 *.pt
 *.onnx
+
+# Player frames from `main.py precompute` live in data/proc/demo/frames (covered by data/proc/ above).
+
+# front end: dependencies and build output are reproducible from web/package-lock.json
+web/node_modules/
+web/dist/

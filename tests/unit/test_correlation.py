@@ -6,6 +6,7 @@ from models.events import AgentName, EventType, EvidenceKind, IdentityStatus, Tr
 from models.messages import BoundingBox, EventCandidate, EvidenceRef, ObjectTrack
 from services.correlation import (
     CorrelationConfig,
+    OneToOneCorrelator,
     TrackFacts,
     TransitionCorrelator,
     records_from_candidates,
@@ -106,3 +107,90 @@ def test_incremental_correlate_matches_the_batch_link_test():
     inc = c.correlate(a, [d])
     assert inc is not None and set(inc.event_ids) == {d.event_id, a.event_id}
     assert c.correlate(d, []) is None
+
+
+# ---- one-to-one (Review Phase 2 Step 2, D-045/D-050) ----------------------------------------------------------
+
+
+class Overlap:
+    def __init__(self, everything: bool = True):
+        self.everything = everything
+
+    def overlaps(self, a, b):
+        return self.everything and a != b
+
+
+def one_to_one(*tracks, overlap=True):
+    snaps = {}
+    for tr in tracks:
+        snaps.setdefault(tr.track_id, []).append((tr.timestamp_unix, tr))
+    return OneToOneCorrelator(TrackFacts(snaps), PixelsAreWorld(), Overlap(overlap))
+
+
+def test_one_to_one_hand_off_is_one_tentative_incident_in_time_order():
+    corr = one_to_one(track(C0, 1, "person", 10, 300, 300), track(C2, 1, "person", 12, 500, 300))
+    recs = records_from_candidates([cand(C2, 1, A, 12), cand(C0, 1, D, 10)])
+    (inc,) = corr.group(recs)
+    assert inc.identity_status is IdentityStatus.TENTATIVE and inc.same_object
+    assert inc.camera_ids == [C0, C2]
+    assert "identity tentative" in inc.rationale and "1.0 m/s" in inc.rationale
+
+
+def test_one_to_one_impossible_transit_gives_no_link():
+    corr = one_to_one(track(C0, 1, "person", 10, 300, 300), track(C3, 1, "person", 11, 3300, 300))  # 30 m in 1 s
+    assert corr.group(records_from_candidates([cand(C0, 1, D, 10), cand(C3, 1, A, 11)])) == []
+
+
+def test_one_to_one_too_slow_or_arrival_well_before_departure_gives_no_link():
+    corr = one_to_one(track(C0, 1, "person", 10, 300, 300), track(C1, 1, "person", 40, 400, 300),
+                      track(C2, 1, "person", 5, 400, 300))
+    # 1 m in 30 s is under 0.5 m/s minus slack; an arrival 5 s before the departure is outside the 2 s window
+    assert corr.group(records_from_candidates([cand(C0, 1, D, 10), cand(C1, 1, A, 40), cand(C2, 1, A, 5)])) == []
+
+
+def test_one_to_one_class_must_agree():
+    corr = one_to_one(track(C0, 1, "person", 10, 300, 300), track(C2, 1, "suitcase", 12, 400, 300))
+    assert corr.group(records_from_candidates([cand(C0, 1, D, 10), cand(C2, 1, A, 12)])) == []
+
+
+def test_one_to_one_does_not_chain_across_three_departures():
+    """Components would join C0 -> C1 -> C2 -> C3 into one 6-event incident; one-to-one gives three pairs."""
+    corr = one_to_one(track(C0, 1, "person", 10, 300, 300), track(C1, 1, "person", 12, 400, 300),
+                      track(C1, 1, "person", 20, 400, 300), track(C2, 1, "person", 22, 500, 300),
+                      track(C2, 1, "person", 30, 500, 300), track(C3, 1, "person", 32, 600, 300))
+    recs = records_from_candidates([cand(C0, 1, D, 10), cand(C1, 1, A, 12), cand(C1, 1, D, 20),
+                                    cand(C2, 1, A, 22), cand(C2, 1, D, 30), cand(C3, 1, A, 32)])
+    incs = corr.group(recs)
+    assert [inc.camera_ids for inc in incs] == [[C0, C1], [C1, C2], [C2, C3]]
+    assert all(len(inc.event_ids) == 2 for inc in incs)
+    used = [e for inc in incs for e in inc.event_ids]
+    assert len(used) == len(set(used)) == 6
+
+
+def test_one_to_one_each_arrival_is_used_once():
+    corr = one_to_one(track(C0, 1, "person", 10, 300, 300), track(C1, 1, "person", 10, 700, 300),
+                      track(C2, 1, "person", 12, 500, 300))
+    recs = records_from_candidates([cand(C0, 1, D, 10), cand(C1, 1, D, 10), cand(C2, 1, A, 12)])
+    assert len(corr.transitions(recs)) == 3  # 4 m apart: two departures, not one
+    (inc,) = corr.group(recs)
+    assert len(inc.event_ids) == 2
+
+
+def test_one_to_one_groups_simultaneous_views_only_on_overlapping_cameras():
+    tracks = (track(C0, 1, "person", 10, 300, 300), track(C1, 1, "person", 10.4, 350, 300),
+              track(C2, 1, "person", 12, 500, 300))
+    recs = records_from_candidates([cand(C0, 1, D, 10), cand(C1, 1, D, 10.4), cand(C2, 1, A, 12)])
+    (inc,) = one_to_one(*tracks).group(recs)
+    assert inc.camera_ids == [C0, C1, C2] and "(2 views)" in inc.rationale
+    apart = one_to_one(*tracks, overlap=False)
+    assert len([t for t in apart.transitions(recs) if t.kind == "departure"]) == 2
+
+
+def test_one_to_one_departure_and_arrival_must_not_share_a_camera():
+    """The rule behind the diagnosed wh026 0/1 (D-050): an arrival group that reuses a departure camera is refused."""
+    corr = one_to_one(track(C0, 1, "person", 10, 300, 300), track(C0, 2, "person", 11, 400, 300),
+                      track(C2, 1, "person", 11, 420, 300))
+    recs = records_from_candidates([cand(C0, 1, D, 10), cand(C0, 2, A, 11), cand(C2, 1, A, 11)])
+    arrivals = [t for t in corr.transitions(recs) if t.kind == "arrival"]
+    assert [sorted(a.cameras) for a in arrivals] == [[C0, C2]]
+    assert corr.group(recs) == []

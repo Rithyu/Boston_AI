@@ -24,3 +24,24 @@ def test_latency_is_none_when_no_call_was_answered():
     lat = latency_by_backend([row("local", "ok", latency_ms=7000.0), row("cloud", "failed")])
     assert lat["local"]["n"] == 1 and lat["local"]["p50"] == 7000.0
     assert lat["cloud"] == {"n": 0, "p50": None, "p99": None}
+
+
+# The live report must say which detector produced its timings. Found while building the Performance page: reports
+# from `main.py live --device mps` recorded only the config default (detector_device 'cpu').
+
+def test_detector_profile_records_the_device_actually_used():
+    from types import SimpleNamespace
+
+    from evaluation.live_run import detector_profile
+
+    prof = detector_profile(SimpleNamespace(device="mps", imgsz=640, conf=0.25, weights_name="yolo11n.pt"))
+    assert (prof["device"], prof["imgsz"], prof["conf"], prof["weights"]) == ("mps", 640, 0.25, "yolo11n.pt")
+
+
+def test_detector_profile_unknown_fields_are_none_not_zero():
+    from types import SimpleNamespace
+
+    from evaluation.live_run import detector_profile
+
+    prof = detector_profile(SimpleNamespace())
+    assert prof["device"] is None and prof["imgsz"] is None and prof["weights"] is None

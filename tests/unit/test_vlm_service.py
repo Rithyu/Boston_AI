@@ -188,3 +188,79 @@ def test_gemini_reports_the_model_version_that_answered_not_the_alias():
     ok = {"candidates": [{"content": {"parts": [{"text": "{}"}]}}], "modelVersion": "gemini-3.7-flash-001"}
     b = GeminiBackend("gemini-flash-latest", SecretStr(KEY), transport=httpx.MockTransport(lambda r: httpx.Response(200, json=ok)))
     assert run(b.generate(req())).model == "gemini-3.7-flash-001"
+
+
+def test_ollama_aborted_prediction_is_a_bad_answer_not_a_down_backend():
+    """gemma3:4b looped and Ollama aborted it with HTTP 500 (D-055). The server is up and answered, so this is
+    bad_response; 'unavailable' made the Router skip the next event as reasoning_unavailable."""
+    def aborted(request):
+        return httpx.Response(500, json={"error": "prediction aborted, token repeat limit reached"})
+
+    with pytest.raises(VLMBadResponse, match="token repeat limit"):
+        run(ollama(aborted).generate(req()))
+
+    def crashed(request):
+        return httpx.Response(500, json={"error": "llama runner process has terminated"})
+
+    with pytest.raises(VLMUnavailable):  # any other 5xx still means the backend is down
+        run(ollama(crashed).generate(req()))
+
+
+# ------------------------------------------------------------------ recorded answers (replay, D-063)
+
+def _rec(key="k", text="answer", event="e1", latency_ms=20.0, json_mode=True, run_id="r1", model="gemma3:4b"):
+    from services.vlm_service import RecordedAnswer
+    return RecordedAnswer(key=key, text=text, model=model, latency_ms=latency_ms, input_tokens=7, output_tokens=3,
+                          json_mode=json_mode, backend=BackendKind.LOCAL, run_id=run_id, event_id=event)
+
+
+def test_recorded_backend_replays_the_answer_after_the_recorded_latency_and_says_it_is_recorded():
+    from services.vlm_service import RecordedVLMBackend, prompt_key
+    r = req(system_prompt="sys", user_prompt="facts of e1")
+    b = RecordedVLMBackend(BackendKind.LOCAL, [_rec(key=prompt_key("sys", "facts of e1"), latency_ms=60.0)])
+    resp = run(b.generate(r))
+    assert resp.text == "answer" and resp.model == "recorded:gemma3:4b" and b.model_name == "recorded:gemma3:4b"
+    assert resp.latency_ms >= 55 and resp.cost_usd is None and resp.input_tokens == 7  # measured wait, no cost claimed
+    assert (b.hits, b.misses) == (1, 0)
+
+
+def test_recorded_backend_never_invents_an_answer_for_an_unrecorded_prompt():
+    from services.vlm_service import RecordedVLMBackend, VLMNotRecorded, prompt_key
+    b = RecordedVLMBackend(BackendKind.LOCAL, [_rec(key=prompt_key("sys", "facts of e1"))])
+    with pytest.raises(VLMNotRecorded):
+        run(b.generate(req(system_prompt="sys", user_prompt="facts of another event")))
+    assert (b.hits, b.misses) == (0, 1) and VLMNotRecorded.code == "not_recorded"
+    # used up: a recorded answer is replayed once per recorded call
+    b2 = RecordedVLMBackend(BackendKind.LOCAL, [_rec(key=prompt_key("sys", "u"))])
+    run(b2.generate(req(system_prompt="sys", user_prompt="u")))
+    with pytest.raises(VLMNotRecorded):
+        run(b2.generate(req(system_prompt="sys", user_prompt="u")))
+
+
+def test_a_prompt_shared_by_several_recorded_events_is_not_replayed():
+    from services.vlm_service import RecordedVLMBackend, VLMNotRecorded, prompt_key
+    k = prompt_key("sys", "What happens?")  # text mode: the question only, the same for every event of a type
+    b = RecordedVLMBackend(BackendKind.LOCAL, [_rec(key=k, event="e1", text="a"), _rec(key=k, event="e2", text="b"),
+                                               _rec(key="other", event="e3")])
+    assert b.ambiguous == 2 and b.n_recorded == 1
+    with pytest.raises(VLMNotRecorded):
+        run(b.generate(req(system_prompt="sys", user_prompt="What happens?")))
+
+
+def test_recorded_latency_over_the_timeout_is_a_timeout_and_speed_divides_the_wait():
+    from services.vlm_service import RecordedVLMBackend, prompt_key
+    k = prompt_key("sys", "u")
+    slow = RecordedVLMBackend(BackendKind.LOCAL, [_rec(key=k, latency_ms=5000.0)])
+    with pytest.raises(VLMTimeout):
+        run(slow.generate(req(system_prompt="sys", user_prompt="u", timeout_s=0.05)))
+    fast = RecordedVLMBackend(BackendKind.LOCAL, [_rec(key=k, latency_ms=5000.0)], speed=100.0)
+    assert run(fast.generate(req(system_prompt="sys", user_prompt="u"))).latency_ms < 1000
+
+
+def test_recorded_backend_takes_the_recording_prompt_mode_and_rejects_a_mix():
+    from services.vlm_service import RecordedVLMBackend
+    assert RecordedVLMBackend(BackendKind.LOCAL, [_rec(json_mode=False)]).json_mode is False
+    with pytest.raises(ValueError):
+        RecordedVLMBackend(BackendKind.LOCAL, [_rec(json_mode=False), _rec(key="b", event="e2", json_mode=True)])
+    h = run(RecordedVLMBackend(BackendKind.LOCAL, [], source="demo.db").health())
+    assert h.available is False and "0 recorded answers" in h.detail

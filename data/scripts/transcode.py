@@ -1,16 +1,17 @@
 """Build the working set: first N seconds of each camera, scaled, fixed frame rate.
 
-    .venv\\Scripts\\python data\\scripts\\transcode.py            # uses VS_* config
-    .venv\\Scripts\\python data\\scripts\\transcode.py --force    # rebuild
+    .venv/bin/python data/scripts/transcode.py              # macOS; uses VS_* config
+    .venv\\Scripts\\python data\\scripts\\transcode.py   # Windows; add --force to rebuild
 
 Reads <raw>/videos/Camera_*.mp4 read-only and writes <proc>/Camera_*.mp4
 plus manifest.json. Originals are opened only by ffmpeg/ffprobe for
 reading. Their size, mtime and SHA-256 are recorded before and after, and
 the run fails if any changed.
 
-Frame selection: ffmpeg's `fps` filter (round=near) on a 30 fps source
-at 10 fps keeps source frames 0, 3, 6, ... . So working frame n is source
-frame 3n, and its timestamp is n / 10 s, matching the playback clock.
+Frame selection: ffmpeg's `fps` filter (round=near) on a 30 fps source keeps
+every (30 / fps)-th source frame. At the default 5 fps (VS_WORKING_FPS, D-031)
+working frame n is source frame 6n; at 10 fps it is 3n. Its timestamp is
+n / fps s, matching the playback clock.
 """
 
 from __future__ import annotations

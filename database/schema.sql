@@ -1,4 +1,6 @@
--- Memory store schema, version 1. Applied by EventRepository.apply_schema().
+-- Memory store schema, version 2. Applied by EventRepository.apply_schema().
+-- v2 (2026-12-07, Review Phase 2 Step 1) is add-only over v1: no v1 column or constraint changed.
+-- No v1 database was ever created (D-042), so there is no migration path to maintain.
 -- Times: *_unix columns are scene time unless the name says wall.
 -- Enum-valued columns use CHECK constraints that mirror models/events.py.
 
@@ -8,7 +10,7 @@ CREATE TABLE IF NOT EXISTS schema_meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
-INSERT OR IGNORE INTO schema_meta(key, value) VALUES ('schema_version', '1');
+INSERT OR IGNORE INTO schema_meta(key, value) VALUES ('schema_version', '2');
 
 -- One row per execution. Every metric and track is tied to a run, which
 -- gives each reported figure its provenance (rule 8).
@@ -55,6 +57,7 @@ CREATE TABLE IF NOT EXISTS track_observations (
     x1 REAL NOT NULL, y1 REAL NOT NULL, x2 REAL NOT NULL, y2 REAL NOT NULL,
     confidence  REAL NOT NULL CHECK (confidence BETWEEN 0 AND 1),
     state       TEXT NOT NULL CHECK (state IN ('active', 'lost')),
+    track_json  TEXT NOT NULL,   -- v2: the full ObjectTrack, so TrackFacts round-trip exactly (label, hits, first_seen)
     PRIMARY KEY (run_id, track_id, frame_index),
     FOREIGN KEY (run_id, track_id) REFERENCES tracks(run_id, track_id),
     CHECK (x2 > x1 AND y2 > y1)
@@ -215,4 +218,89 @@ CREATE TABLE IF NOT EXISTS scene_summaries (
     source        TEXT NOT NULL CHECK (source IN ('deterministic', 'vlm')),
     PRIMARY KEY (run_id, camera_id, window_start_unix),
     CHECK (window_end_unix > window_start_unix)
+);
+
+-- ===================================================================== v2 additions
+-- Chat and dashboard queries filter on camera and time (PHASES Phase 5 step 1).
+CREATE INDEX IF NOT EXISTS ix_event_cameras_camera ON event_cameras(camera_id, event_id);
+CREATE INDEX IF NOT EXISTS ix_events_run_time ON events(run_id, t_start_unix);
+CREATE INDEX IF NOT EXISTS ix_events_camera_time ON events(primary_camera_id, t_start_unix);
+CREATE INDEX IF NOT EXISTS ix_tracks_camera ON tracks(run_id, camera_id);
+CREATE INDEX IF NOT EXISTS ix_reasoning_event ON reasoning_results(event_id);
+CREATE INDEX IF NOT EXISTS ix_verification_event ON verification_results(event_id);
+CREATE INDEX IF NOT EXISTS ix_incident_events_event ON incident_events(event_id);
+
+-- The full message behind every routing, reasoning, verification and incident row, as events.candidate_json
+-- already does for candidates: the relational columns serve SQL, the JSON reconstructs the exact message.
+-- Insert-only, like the rows it mirrors.
+CREATE TABLE IF NOT EXISTS message_json (
+    message_id   TEXT PRIMARY KEY,
+    run_id       TEXT NOT NULL REFERENCES runs(run_id),
+    message_type TEXT NOT NULL CHECK (message_type IN (
+                    'RoutingDecision','ReasoningResult','VerificationResult','IncidentRecord')),
+    event_id     TEXT,             -- NULL for incidents
+    json         TEXT NOT NULL,
+    created_wall REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_message_json_event ON message_json(event_id, message_type);
+
+CREATE TRIGGER IF NOT EXISTS trg_message_json_immutable
+BEFORE UPDATE ON message_json
+BEGIN
+    SELECT RAISE(ABORT, 'stored messages are immutable');
+END;
+
+-- A run made replayable from one database (the "How it works" visualizer, Agent Activity):
+-- the bus log, per-event traces and agent heartbeats, written by infrastructure/run_recorder.py.
+CREATE TABLE IF NOT EXISTS bus_log (
+    run_id          TEXT NOT NULL REFERENCES runs(run_id),
+    seq             INTEGER NOT NULL,
+    topic           TEXT NOT NULL,
+    consumer        TEXT NOT NULL,
+    message_id      TEXT NOT NULL,
+    message_type    TEXT NOT NULL,
+    source_agent    TEXT NOT NULL,
+    camera_id       TEXT NOT NULL,
+    timestamp_unix  REAL NOT NULL,    -- scene time
+    emitted_at_perf REAL NOT NULL,    -- process-local; meaningful only as differences within this run
+    published_perf  REAL NOT NULL,
+    event_id        TEXT,
+    accepted        INTEGER NOT NULL CHECK (accepted IN (0, 1)),
+    PRIMARY KEY (run_id, seq)
+);
+
+CREATE TABLE IF NOT EXISTS trace_hops (
+    run_id        TEXT NOT NULL REFERENCES runs(run_id),
+    event_id      TEXT NOT NULL,
+    hop_index     INTEGER NOT NULL CHECK (hop_index >= 0),
+    agent         TEXT NOT NULL,
+    action        TEXT NOT NULL,
+    message_id    TEXT NOT NULL,
+    message_type  TEXT NOT NULL,
+    perf          REAL NOT NULL,
+    ms_since_prev REAL,               -- NULL for the first hop
+    PRIMARY KEY (run_id, event_id, hop_index)
+);
+
+CREATE TABLE IF NOT EXISTS agent_status_log (
+    run_id          TEXT NOT NULL REFERENCES runs(run_id),
+    seq             INTEGER NOT NULL,
+    agent           TEXT NOT NULL,
+    loop            TEXT NOT NULL,
+    state           TEXT NOT NULL,
+    detail          TEXT NOT NULL,
+    counters_json   TEXT NOT NULL,
+    metrics_json    TEXT NOT NULL,    -- a metric not collected is null, never 0
+    emitted_at_unix REAL NOT NULL,    -- wall time
+    scene_unix      REAL,             -- scene time when sampled; NULL before the first frame
+    PRIMARY KEY (run_id, seq)
+);
+
+-- Named JSON documents attached to a run: the routing log, the run report, the run condition and machine.
+CREATE TABLE IF NOT EXISTS run_artifacts (
+    run_id       TEXT NOT NULL REFERENCES runs(run_id),
+    name         TEXT NOT NULL,
+    json         TEXT NOT NULL,
+    created_wall REAL NOT NULL,
+    PRIMARY KEY (run_id, name)
 );

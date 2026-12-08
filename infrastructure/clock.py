@@ -40,9 +40,6 @@ class PlaybackClock(ABC):
     @abstractmethod
     def is_realtime(self) -> bool: ...
 
-    def media_seconds(self, scene_unix: float) -> float:
-        return scene_unix - self.t0_unix
-
     def to_scene_unix(self, frame_index: int, fps: float) -> float:
         if frame_index < 0 or fps <= 0:
             raise ValueError("frame_index must be >= 0 and fps > 0")

@@ -9,8 +9,10 @@ emit an event once its interval has fully happened:
 
   * appearance     [first seen, first seen + W], emitted at first seen + W if the
                    track was matched in >= min_frames frames by then
-  * disappearance  [last seen, last seen + W], emitted once the track has been
-                   unmatched for gone_after_s (the tracker's own buffer)
+  * disappearance  [last seen, last seen + W], emitted once the track has gone
+                   unmatched for gone_after_frames of its camera's processed frames
+                   (the tracker's own buffer, D-045). Counted in frames, not seconds,
+                   so frames the realtime clock drops do not count as unmatched.
   * zone entry/exit [last frame on the old side, + W], emitted after the new side
                    held for confirm_frames frames and W has elapsed
   * stationary     [motion stopped, dwell end], emitted at dwell end (motion
@@ -59,7 +61,7 @@ class DisappearanceCfg(_Strict):
     priority: int = Field(default=5, ge=0, le=9)
     class_filter: list[str] = Field(default_factory=list)
     min_frames: int = Field(default=3, ge=1)
-    gone_after_s: float = Field(default=6.0, gt=0)
+    gone_after_frames: int = Field(default=30, ge=1, description="processed frames of this camera unmatched (D-045)")
 
 
 class ZoneCfg(_Strict):
@@ -149,6 +151,7 @@ class _Track:
     confs: list[float] = field(default_factory=list)
     frames: int = 0
     frames_in_window: int = 0
+    last_frame_no: int = 0  # the camera's processed-frame count when this track was last matched
     appearance_done: bool = False
     disappearance_done: bool = False
     zones: dict[str, _ZoneState] = field(default_factory=dict)
@@ -178,6 +181,7 @@ class _Camera:
     pending: list[_Pending] = field(default_factory=list)
     period: float | None = None  # smallest frame gap seen
     last_t: float | None = None
+    frames: int = 0  # SceneStates processed for this camera (dropped frames are never processed)
 
 
 # --------------------------------------------------------------------------- the agent
@@ -219,6 +223,7 @@ class TrackRuleTrigger(TriggerAgent):
             gap = ts - cam.last_t
             cam.period = gap if cam.period is None else min(cam.period, gap)
         cam.last_t = ts
+        cam.frames += 1
         ev = state.frame.evidence
         out: list[EventCandidate] = []
         for t in state.tracks:
@@ -255,6 +260,7 @@ class TrackRuleTrigger(TriggerAgent):
         if tr is None:
             tr = cam.tracks[t.track_id] = _Track(t.track_id, obs, obs, preexisting=abs(ts - cam.first_t) < _EPS)
         tr.last = obs
+        tr.last_frame_no = cam.frames
         tr.labels[t.label] += 1
         tr.confs.append(t.confidence)
         tr.frames += 1
@@ -272,7 +278,8 @@ class TrackRuleTrigger(TriggerAgent):
         for tr in cam.tracks.values():
             out += self._appearance_due(cam, tr, ts)
             unseen = ts - tr.last.t
-            if unseen + _EPS >= dc.gone_after_s:
+            unseen_frames = cam.frames - tr.last_frame_no
+            if unseen_frames >= dc.gone_after_frames:
                 if tr.episode is not None:
                     out.append(self._close_episode(cam, tr, ts, why=f"track unmatched for {unseen:.1f} s"))
                 if (dc.enabled and not tr.disappearance_done and tr.frames >= dc.min_frames
@@ -282,9 +289,11 @@ class TrackRuleTrigger(TriggerAgent):
                     out.append(self._make(
                         cam, emit_t=ts, event_type=EventType.OBJECT_DISAPPEARANCE, rule="track.disappearance",
                         reason=(f"{tr.label} track {tr.track_id} last matched at {self._rel(tr.last.t):.1f} s, "
-                                f"unmatched for {unseen:.1f} s (>= {dc.gone_after_s:g} s)"),
+                                f"unmatched for {unseen_frames} processed frames, {unseen:.1f} s "
+                                f"(>= {dc.gone_after_frames} frames)"),
                         t_start=tr.last.t, t_end=tr.last.t + w, tr=tr, evidence=[tr.last.ev],
-                        values={"unseen_s": unseen, "frames": float(tr.frames)}))
+                        values={"unseen_s": unseen, "unseen_frames": float(unseen_frames),
+                                "frames": float(tr.frames)}))
         return out
 
     def _appearance_due(self, cam: _Camera, tr: _Track, ts: float, force: bool = False) -> list[EventCandidate]:

@@ -19,12 +19,12 @@ from collections import Counter, deque
 from collections.abc import Sequence
 
 from agents.base import MemoryAgent, ReasonerAgent, RouterAgent, VerifierAgent
+from agents.memory_common import derive_record
 from infrastructure.event_bus import ChannelStats
 from models.events import (
     AgentName,
     AgentState,
     BackendKind,
-    EventStatus,
     LoopSide,
     RouteChoice,
     UncertaintyLevel,
@@ -215,29 +215,8 @@ class InMemoryMemory(MemoryAgent):
         c = self._candidates.get(event_id)
         if c is None:
             return None
-        decisions, attempts = self._routing.get(event_id, []), self._reasoning.get(event_id, [])
-        routing = decisions[-1] if decisions else None
-        ok = [r for r in attempts if r.error is None]
-        reasoning = ok[-1] if ok else (attempts[-1] if attempts else None)  # latest success, else latest failure
-        verification = self._verification.get(event_id)
-        if verification is not None and (reasoning is None or verification.reasoning_result_id != reasoning.message_id):
-            verification = None  # not yet consistent: the reasoning it refers to has not arrived
-        if verification is not None:
-            status = EventStatus.VERIFIED
-        elif reasoning is not None and reasoning.error is None:
-            status = EventStatus.REASONED
-        elif routing is not None and routing.route is not RouteChoice.SKIP and reasoning is not None \
-                and routing.emitted_at_perf > reasoning.emitted_at_perf:
-            status = EventStatus.ROUTED  # a fallback request is in flight after a failed attempt
-        elif reasoning is not None:
-            status = EventStatus.FAILED  # every attempt failed (reasoning_unavailable)
-        elif routing is not None:
-            status = EventStatus.SKIPPED if routing.route is RouteChoice.SKIP else EventStatus.ROUTED
-        else:
-            status = EventStatus.RECORDED
-        return EventRecord(camera_id=c.camera_id, timestamp_unix=c.timestamp_unix, source_agent=AgentName.MEMORY,
-                           event_id=event_id, status=status, candidate=c, routing=routing, reasoning=reasoning,
-                           verification=verification)
+        return derive_record(c, self._routing.get(event_id, []), self._reasoning.get(event_id, []),
+                             self._verification.get(event_id))
 
     async def query_events(self, query: EventQuery) -> list[EventRecord]:
         out = []

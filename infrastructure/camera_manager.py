@@ -17,11 +17,14 @@ explicitly so the caller cannot forget.
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 from pathlib import Path
 
 import numpy as np
+from dataclasses import dataclass
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -122,6 +125,51 @@ class CameraCalibration(BaseModel):
         return (float(x), float(y))
 
 
+    def sees_ground(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        """Which world ground points (z = 0) project into this camera's full frame, in front of it.
+        Geometry only: occlusion by racks or people is not modelled."""
+        p = (self.intrinsic @ self.extrinsic) @ np.stack([x, y, np.zeros_like(x), np.ones_like(x)])
+        z = p[2]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            u, v = p[0] / z, p[1] / z
+        return (z > 0) & (u >= 0) & (u < self.frame_width) & (v >= 0) & (v < self.frame_height)
+
+
+@dataclass(frozen=True)
+class GroundOverlap:
+    """Pairwise ground coverage inside the site region (D-045 as amended 2026-12-07, D-050)."""
+
+    region: list[tuple[float, float]]            # convex hull of the camera positions, counter-clockwise
+    region_area: float
+    visible_area: dict[str, float]               # per camera, inside the region
+    overlap_area: dict[tuple[str, str], float]   # per sorted pair
+    gap: dict[tuple[str, str], float]            # shortest ground distance between coverages; 0 if overlapping
+    cell_m: float
+
+    @property
+    def pairs(self) -> list[tuple[str, str]]:
+        """Camera pairs that see a common patch of floor."""
+        return [k for k, a in self.overlap_area.items() if a > 0]
+
+    def overlaps(self, a: str, b: str) -> bool:
+        return a != b and self.overlap_area.get(tuple(sorted((a, b))), 0.0) > 0  # type: ignore[arg-type]
+
+
+def _convex_hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    pts = sorted(set(points))
+
+    def half(seq):  # type: ignore[no-untyped-def]
+        h: list[tuple[float, float]] = []
+        for q in seq:
+            while len(h) >= 2 and ((h[-1][0] - h[-2][0]) * (q[1] - h[-2][1])
+                                   - (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0])) <= 0:
+                h.pop()
+            h.append(q)
+        return h
+
+    return half(pts)[:-1] + half(pts[::-1])[:-1]
+
+
 class CameraRegistry:
     """All cameras of a scene, keyed by camera_id, in sorted id order."""
 
@@ -180,6 +228,36 @@ class CameraRegistry:
     @property
     def ids(self) -> list[str]:
         return list(self._cams)
+
+    def ground_overlap(self, cell_m: float = 0.05) -> GroundOverlap:
+        """Rasterise ground visibility inside the site region: the convex hull of the camera positions, the
+        only bound on the floor that calibration alone gives (no floor plan, and three of the four cameras see
+        the horizon, so coverage is otherwise unbounded). cell_m is raster resolution, not a threshold."""
+        region = _convex_hull([c.world_xy for c in self])
+        if len(region) < 3:
+            raise CalibrationError("camera positions do not enclose an area")
+        xs, ys = [p[0] for p in region], [p[1] for p in region]
+        gx, gy = np.meshgrid(np.arange(min(xs), max(xs), cell_m) + cell_m / 2,
+                             np.arange(min(ys), max(ys), cell_m) + cell_m / 2)
+        x, y = gx.ravel(), gy.ravel()
+        inside = np.ones_like(x, dtype=bool)
+        for (ax, ay), (bx, by) in zip(region, region[1:] + region[:1]):
+            inside &= (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0
+        x, y = x[inside], y[inside]
+        cell = cell_m * cell_m
+        vis = {c.camera_id: c.sees_ground(x, y) for c in self}
+        overlap, gap = {}, {}
+        for a, b in itertools.combinations(self.ids, 2):
+            both = vis[a] & vis[b]
+            overlap[(a, b)] = float(both.sum() * cell)
+            if both.any() or not vis[a].any() or not vis[b].any():
+                gap[(a, b)] = 0.0 if both.any() else math.inf
+            else:
+                pa, pb = np.stack([x[vis[a]], y[vis[a]]], 1), np.stack([x[vis[b]], y[vis[b]]], 1)
+                gap[(a, b)] = float(min(np.min(np.hypot(*(pb - q).T)) for q in pa[:: max(1, len(pa) // 2000)]))
+        return GroundOverlap(region=region, region_area=float(len(x) * cell),
+                             visible_area={k: float(v.sum() * cell) for k, v in vis.items()},
+                             overlap_area=overlap, gap=gap, cell_m=cell_m)
 
     def summary(self) -> list[dict[str, object]]:
         return [

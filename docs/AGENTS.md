@@ -80,6 +80,8 @@ at class-creation time (rule 2).
   an uncertainty level; they become `Claim`s of kind observation / inference. Text-mode backends
   (moondream, D-041) get the question only and return a description with no claims, `uncertain`.
   Output that is not the schema is kept as the description; raw text is always verbatim.
+  The JSON parser also accepts items written as bare strings (the string is the text) and reads a
+  "null" label as no label (qwen2.5vl:3b, D-053).
 - Errors are `"<code>: <detail>"` (unavailable, timeout, rate_limited, bad_response, deadline, evidence,
   no_backend); an empty answer is `bad_response`. A cloud call is retried once.
 - Availability: last call outcome plus `watch_health(interval)` probing each backend every status interval.
@@ -87,7 +89,10 @@ at class-creation time (rule 2).
 
 ## Verifier (`VerifierAgent`)
 - `verify(result, facts: TrackFacts) -> VerificationResult`. Pure.
-- Phase 3 stand-in: `StubVerifier`, always `uncertain` (no claims to check).
+- Built (Review Phase 2 Step 2): `agents/verifier_agent.py:TrackFactVerifier(detector_labels)`, rules in D-051.
+  `StubVerifier` (always `uncertain`) stays for the Phase 3 stub tests.
+- A class the detector does not have (e.g. forklift) is `uncertain`, never `unsupported`. A same-identity
+  claim is `unsupported` (identity tentative).
 - Observation claims: label present in window? count consistent? track id exists? time inside
   window? → supported / unsupported / uncertain (uncheckable). Inference claims: never "supported".
 - Never edits reasoning. It only references `reasoning_result_id`.

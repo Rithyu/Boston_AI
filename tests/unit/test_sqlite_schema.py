@@ -50,7 +50,7 @@ def test_reasoning_result_model_and_table_agree(db):
 
 def test_schema_is_idempotent(db):
     db.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-    assert db.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone() == ("1",)
+    assert db.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone() == ("2",)  # v2: D-048
 
 
 def test_expected_tables(db):

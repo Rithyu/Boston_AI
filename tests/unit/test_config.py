@@ -56,3 +56,14 @@ def test_paths_resolve_from_data_root_not_cwd(monkeypatch, tmp_path):
     with pytest.raises(ValueError):
         s.data_path("C:/absolute.mp4" if os.name == "nt" else "/absolute.mp4")
     assert s.repo_path("config/triggers.yaml").parent.name == "config"
+
+
+def test_detector_device_is_validated(monkeypatch):
+    import pytest
+    from pydantic import ValidationError
+
+    monkeypatch.setenv("VS_DETECTOR_DEVICE", "mps")
+    assert Settings(_env_file=None).detector_device == "mps"
+    monkeypatch.setenv("VS_DETECTOR_DEVICE", "gpu")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)

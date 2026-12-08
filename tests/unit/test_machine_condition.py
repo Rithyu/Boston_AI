@@ -11,7 +11,9 @@ from infrastructure.machine_condition import (
     MachineCondition,
     SuspendWatch,
     interfering_processes,
+    machine_profile,
     sample_before_run,
+    suspend_clocks,
 )
 
 
@@ -19,6 +21,14 @@ def test_browsers_and_ides_break_the_condition_other_processes_do_not():
     names = ["System", "brave.exe", "Code.exe", "Code.exe", "python.exe", "ollama.exe"]
     assert interfering_processes(names) == ["brave", "code"]
     assert interfering_processes(["python.exe", "explorer.exe"]) == []
+
+
+def test_macos_application_and_helper_names_break_the_condition():
+    names = ["Google Chrome Helper (Renderer)", "Safari", "Code Helper (Plugin)", "Claude", "python3.12",
+             "SafariBookmarksSyncAgent", "ollama"]
+    assert interfering_processes(names) == ["claude", "code", "google chrome", "safari"]
+    # background agents of a closed browser do not count
+    assert interfering_processes(["SafariLaunchAgent", "chrome_crashpad_handler", "Finder"]) == []
 
 
 def test_condition_is_controlled_only_with_nothing_interfering():
@@ -61,7 +71,25 @@ def test_suspend_not_measurable_is_none_not_zero():
     assert w.stop() is None and w.run_invalid is None
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="QueryUnbiasedInterruptTime is Windows only")
+def test_each_platform_has_a_suspend_clock_pair_or_says_not_measured():
+    for plat in ("win32", "darwin", "linux"):
+        through, stops = suspend_clocks(plat)
+        assert callable(through) and callable(stops)
+    through, stops = suspend_clocks("sunos5")
+    assert stops() is None  # no pair: "not measured", never 0
+
+
+def test_machine_profile_names_the_hardware_and_never_fakes_a_value():
+    p = machine_profile()
+    assert p["os"] and p["arch"] and p["ram_total_gb"] > 0 and p["label"]
+    for k in ("chip", "model", "thermal", "torch"):  # text fields: a value or None, never "" or 0
+        assert k in p and (p[k] is None or (isinstance(p[k], str) and p[k]))
+    for k in ("cuda", "mps"):  # a real reading (True/False) or None when torch is absent
+        assert k in p and (p[k] is None or isinstance(p[k], bool))
+
+
+@pytest.mark.skipif(sys.platform not in ("win32", "darwin") and not sys.platform.startswith("linux"),
+                    reason="no suspend clock pair on this platform")
 def test_real_clocks_agree_without_a_suspend():
     w = SuspendWatch().start()
     sum(range(200_000))

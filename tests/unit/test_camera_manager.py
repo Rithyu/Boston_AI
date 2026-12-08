@@ -105,3 +105,46 @@ def test_real_warehouse_026_calibration():
         G = (c.intrinsic @ c.extrinsic)[:, [0, 1, 3]]
         Hi = np.linalg.inv(G)
         assert np.allclose(c.homography / c.homography[2, 2], Hi / Hi[2, 2], rtol=1e-2, atol=1e-4)
+
+
+# ---- ground overlap (Review Phase 2 Step 2, D-050) ------------------------------------------------------------
+
+
+def _triangle():
+    a, _ = sensor("Camera_0000", (0.0, 0.0, 3.0), 28.0, 30.0)
+    b, _ = sensor("Camera_0001", (10.0, 0.0, 3.0), 152.0, 30.0)
+    c, _ = sensor("Camera_0002", (5.0, 8.0, 3.0), 90.0, 30.0)  # faces out of the site: sees none of it
+    return CameraRegistry.from_dict({"sensors": [a, b, c]})
+
+
+def test_sees_ground_front_not_behind():
+    c = _triangle()["Camera_0000"]
+    seen = c.sees_ground(np.array([5.0, -5.0]), np.array([2.7, -2.7]))
+    assert seen.tolist() == [True, False]
+
+
+def test_ground_overlap_pairs_from_geometry():
+    ov = _triangle().ground_overlap(cell_m=0.1)
+    assert ov.region_area == pytest.approx(40.0, abs=1.0)  # triangle 10 x 8 / 2
+    assert ov.visible_area["Camera_0002"] == 0.0
+    assert ov.pairs == [("Camera_0000", "Camera_0001")]
+    assert ov.overlaps("Camera_0001", "Camera_0000") and not ov.overlaps("Camera_0000", "Camera_0002")
+    assert not ov.overlaps("Camera_0000", "Camera_0000")
+    assert ov.gap[("Camera_0000", "Camera_0001")] == 0.0 and ov.gap[("Camera_0000", "Camera_0002")] == math.inf
+
+
+def test_ground_overlap_needs_an_enclosed_area():
+    a, _ = sensor("Camera_0000", (0.0, 0.0, 3.0), 0.0, 30.0)
+    b, _ = sensor("Camera_0001", (5.0, 0.0, 3.0), 180.0, 30.0)
+    with pytest.raises(CalibrationError, match="enclose"):
+        CameraRegistry.from_dict({"sensors": [a, b]}).ground_overlap()
+
+
+@pytest.mark.needs_data
+@pytest.mark.skipif(not _real.exists(), reason=f"real calibration not at {_real}")
+def test_real_warehouse_026_every_pair_overlaps():
+    """D-050: the calibration gives overlap on all 6 pairs, not only 0000/0001 and 0002/0003 (owner chose all pairs)."""
+    ov = CameraRegistry.from_file(_real).ground_overlap()
+    assert len(ov.pairs) == 6
+    assert all(v > 0 for v in ov.visible_area.values())
+    assert all(g == 0.0 for g in ov.gap.values())

@@ -25,11 +25,14 @@ def scene():
                      "heading_deg": 0, "zones": [{"zone_id": "aisle_lane", "name": "lane", "polygon": ZONE}]}]})
 
 
-def run(tracks_per_frame, n_frames, cfg=None):
-    """tracks_per_frame(i) -> list of (local_id, label, (x_feet, y_feet, height)) for frame i."""
+def run(tracks_per_frame, n_frames, cfg=None, processed=lambda i: True):
+    """tracks_per_frame(i) -> list of (local_id, label, (x_feet, y_feet, height)) for frame i.
+    processed(i) False = the frame was dropped (realtime clock) and never reaches the Trigger."""
     first: dict[str, float] = {}
     states = []
     for i in range(n_frames):
+        if not processed(i):
+            continue
         ts = T0 + i / FPS
         ev = EvidenceRef(kind=EvidenceKind.FRAME, camera_id=CAM, uri="proc/x/c.mp4", frame_index=i,
                          t_start_unix=ts, t_end_unix=ts)
@@ -81,6 +84,15 @@ def test_disappearance_after_the_tracker_buffer_spans_from_last_sight():
     (d,) = of(cands, EventType.OBJECT_DISAPPEARANCE)
     assert (rel(d.t_start_unix), rel(d.t_end_unix)) == (10.0, 12.0)
     assert rel(d.timestamp_unix) == pytest.approx(16.0)  # emitted once unmatched for 6 s
+
+
+def test_disappearance_counts_processed_frames_not_seconds():
+    """D-045: with every other frame dropped after last sight, 30 processed frames take 12 s, not 6 s."""
+    cands = run(lambda i: [(1, "person", FAR)] if i <= 50 else [], 140, processed=lambda i: i <= 50 or i % 2 == 0)
+    (d,) = of(cands, EventType.OBJECT_DISAPPEARANCE)
+    assert (rel(d.t_start_unix), rel(d.t_end_unix)) == (10.0, 12.0)  # the interval is unchanged
+    assert rel(d.timestamp_unix) == pytest.approx(22.0)  # frame 110 is the 30th processed frame after 50
+    assert d.supporting_values["unseen_frames"] == 30
 
 
 def test_short_occlusion_does_not_disappear():

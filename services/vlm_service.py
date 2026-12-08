@@ -9,6 +9,8 @@ Implementations:
   MockVLMBackend  tests only: canned text, configurable latency and failure (no network)
   OllamaBackend   BackendKind.LOCAL  POST {VS_VLM_LOCAL_BASE_URL}/api/chat
   GeminiBackend   BackendKind.CLOUD  POST {base}/models/{model}:generateContent (D-021)
+  RecordedVLMBackend  replay (D-063): answers a model gave in an earlier run, matched by the exact prompt,
+                  returned after the recorded latency. No model is called; its model name says "recorded:".
 
 Errors are raised as VLMError subclasses. The Reasoner converts them into
 a ReasoningResult with `error` set, and the Router uses them to fall back.
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import json
 import time
 from abc import ABC, abstractmethod
@@ -59,6 +62,12 @@ class VLMBadResponse(VLMError):
     """The backend answered, but the payload was unusable."""
 
     code = "bad_response"
+
+
+class VLMNotRecorded(VLMError):
+    """Replay only: the recording holds no answer for this exact prompt (the event was never answered then)."""
+
+    code = "not_recorded"
 
 
 class VLMRequest(BaseModel):
@@ -162,6 +171,81 @@ class MockVLMBackend(VLMBackend):
         self.closed = True
 
 
+# --------------------------------------------------------------------------- recorded answers (replay)
+
+def prompt_key(system_prompt: str, user_prompt: str) -> str:
+    """What a recorded answer is matched by: the exact prompt pair. The prompt's facts (event type, camera, trigger
+    reason with its track, window, frame offsets, zone) come from the candidate alone, so the same recorded scene gives
+    the same prompt in a replay, while the message ids (random) differ."""
+    return hashlib.sha256(f"{system_prompt}\x00{user_prompt}".encode("utf-8")).hexdigest()
+
+
+class RecordedAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    key: str
+    text: str
+    model: str
+    latency_ms: float | None = Field(default=None, ge=0, description="None = the recording did not measure it")
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    json_mode: bool
+    backend: BackendKind
+    run_id: str
+    event_id: str
+
+
+class RecordedVLMBackend(VLMBackend):
+    """Replays answers recorded in an earlier run through the real Reasoner, after the recorded latency (divided by
+    `speed`). A prompt with no recorded answer raises VLMNotRecorded at once: nothing is invented. A prompt that
+    several recorded events share (text-mode prompts hold only the question, D-041) cannot say which answer is whose,
+    so it is not replayed (counted in `ambiguous`). One event's repeated prompt returns its answers in recorded order.
+    Tokens are passed on as recorded; cost is never claimed."""
+
+    def __init__(self, kind: BackendKind, answers: list[RecordedAnswer], *, speed: float = 1.0, source: str = ""):
+        if speed <= 0:
+            raise ValueError("speed must be > 0")
+        modes = {a.json_mode for a in answers}
+        if len(modes) > 1:
+            raise ValueError("recorded answers mix JSON and text prompts; replay one mode at a time")
+        self.kind, self.speed, self.source = kind, speed, source
+        self.json_mode = modes.pop() if modes else True  # the Reasoner builds the same prompt mode as the recording
+        self.model_name = "recorded:" + "+".join(sorted({a.model for a in answers}) or ["none"])
+        by_key: dict[str, list[RecordedAnswer]] = {}
+        for a in answers:
+            by_key.setdefault(a.key, []).append(a)
+        self._answers = {k: v for k, v in by_key.items() if len({(a.run_id, a.event_id) for a in v}) == 1}
+        self.ambiguous = sum(len(v) for k, v in by_key.items() if k not in self._answers)
+        self.n_recorded = len(answers) - self.ambiguous
+        self.hits = 0
+        self.misses = 0
+
+    async def generate(self, request: VLMRequest) -> VLMResponse:
+        t = time.perf_counter()
+        queue = self._answers.get(prompt_key(request.system_prompt, request.user_prompt))
+        if not queue:
+            self.misses += 1
+            raise VLMNotRecorded("recording: no answer was recorded for this prompt")
+        rec = queue.pop(0)
+        wait = (rec.latency_ms or 0.0) / 1000 / self.speed
+        if wait > request.timeout_s:
+            await asyncio.sleep(request.timeout_s)
+            raise VLMTimeout(f"recording: the recorded answer took {rec.latency_ms / 1000:.1f} s, "
+                             f"over this run's {request.timeout_s:g} s")
+        await asyncio.sleep(wait)
+        self.hits += 1
+        return VLMResponse(text=rec.text, model=f"recorded:{rec.model}", latency_ms=(time.perf_counter() - t) * 1000,
+                           input_tokens=rec.input_tokens, output_tokens=rec.output_tokens)
+
+    async def health(self) -> BackendHealth:
+        n = self.n_recorded
+        return BackendHealth(available=n > 0, detail=f"{n} recorded answer{'s' if n != 1 else ''}"
+                             + (f" from {self.source}" if self.source else ""), checked_at_unix=time.time())
+
+    async def aclose(self) -> None:
+        return None
+
+
 # --------------------------------------------------------------------------- HTTP helpers
 
 def _b64(images: list[bytes]) -> list[str]:
@@ -229,6 +313,10 @@ class OllamaBackend(VLMBackend):
                 detail = str(r.json().get("error", ""))[:300]
             except ValueError:
                 detail = ""
+            if r.status_code >= 500 and "prediction aborted" in detail:
+                # The model ran and Ollama stopped it (e.g. "token repeat limit reached", gemma3:4b, D-055): the
+                # server is up, so this is a bad answer, not an unavailable backend.
+                raise VLMBadResponse(f"ollama: HTTP {r.status_code} {detail}")
             raise type(err)(f"{err}: {detail}" if detail else str(err))
         try:
             body = r.json()

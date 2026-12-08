@@ -37,7 +37,7 @@ async def run_bench(settings, run_dir: Path, n: int) -> int:  # type: ignore[no-
     from agents.trigger_agent import TrackRuleTrigger, TriggerConfig
     from infrastructure.annotations import FileAnnotationSource
     from infrastructure.evidence_store import VideoEvidenceStore
-    from infrastructure.machine_condition import SuspendWatch, sample_before_run
+    from infrastructure.machine_condition import SuspendWatch, sample_before_run, machine_profile
     from infrastructure.scenestate_store import read_run, replay_tracking
     from models.events import BackendKind, RouteChoice
     from models.messages import RoutingContext
@@ -125,7 +125,7 @@ async def run_bench(settings, run_dir: Path, n: int) -> int:  # type: ignore[no-
     print("summary:", json.dumps(summary, indent=None, default=str))
     out = settings.reports_dir / f"vlm_bench_{settings.vlm_local_model.replace(':', '_')}_{time.strftime('%Y%m%d-%H%M%S')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"model": settings.vlm_local_model, "condition": condition.to_dict(),
+    out.write_text(json.dumps({"model": settings.vlm_local_model, "condition": condition.to_dict(), "machine": machine_profile(),
                                "summary": summary, "rows": rows, "config": settings.safe_dump()},
                               indent=2, default=str), encoding="utf-8")
     print(f"report: {out}")

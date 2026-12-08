@@ -29,8 +29,10 @@ disappearance:
   priority: 5
   class_filter: []
   min_frames: 3           # only confirmed tracks (seen in >= this many frames) can disappear
-  gone_after_s: 6.0       # declared gone after this long unmatched: the tracker's own buffer
-                          # (track_buffer 30 frames at 5 fps), so a short occlusion never fires.
+  gone_after_frames: 30   # declared gone after this many of the camera's processed frames unmatched:
+                          # the tracker's own buffer (track_buffer 30), so a short occlusion never fires.
+                          # Was gone_after_s: 6.0 (= 30 frames at 5 fps); frames, not seconds, so frames
+                          # the realtime clock drops are not counted as unmatched (D-045, owner N = 30).
                           # Emission is late; the interval is [last seen, last seen + W].
 
 zone:
