@@ -16,8 +16,8 @@ const WORDS: Record<string, string> = {
   reasoning_unavailable: "the model was unavailable",
 };
 const word = (k: string) => WORDS[k] ?? k.replace(/_/g, " ");
-const COLOR = (k: string) => k === "answered" || k === "verified" ? "#34d399" : k.startsWith("sent_") ? "#22d3ee"
-  : k === "reasoner_saturated" || k === "evicted_lowest_priority" || k === "failed" ? "#ff4d6d" : "#5b6478";
+const COLOR = (k: string) => k === "answered" || k === "verified" ? "var(--verified)" : k.startsWith("sent_") ? "var(--series-1)"
+  : k === "reasoner_saturated" || k === "evicted_lowest_priority" || k === "failed" ? "var(--alert)" : "var(--faint)";
 
 interface Seg { key: string; n: number; color: string; parent?: string }
 
@@ -28,10 +28,10 @@ function Flow({ t }: { t: How["triage"] }) {
     const after = Object.entries(t.after_send).sort((a, b) => (a[0] === "answered" ? -1 : 0) - (b[0] === "answered" ? -1 : 0) || b[1] - a[1]);
     const sentKey = first.find(([k]) => k.startsWith("sent_"))?.[0];
     return [
-      [{ key: "candidates", n: t.candidates, color: "#a78bfa" }],
+      [{ key: "candidates", n: t.candidates, color: "var(--series-4)" }],
       first.map(([k, n]) => ({ key: k, n, color: COLOR(k), parent: "candidates" })),
       after.map(([k, n]) => ({ key: k, n, color: COLOR(k), parent: sentKey })),
-      t.verified ? [{ key: "verified", n: t.verified, color: "#34d399", parent: "answered" }] : [],
+      t.verified ? [{ key: "verified", n: t.verified, color: "var(--verified)", parent: "answered" }] : [],
     ];
   }, [t]);
   const H = 420, top = 30, gap = 14, bw = 22;
@@ -65,7 +65,7 @@ function Flow({ t }: { t: How["triage"] }) {
         return (
           <g key={s.key}>
             <rect x={L.x} y={L.y} width={bw} height={L.h} rx={5} fill={s.color} />
-            <text x={L.x + bw + 8} y={L.y + Math.min(L.h, 30) / 2 + 5} style={{ fill: "#e8ecf5", fontSize: 13 }}>
+            <text x={L.x + bw + 8} y={L.y + Math.min(L.h, 30) / 2 + 5} style={{ fill: "var(--text)", fontSize: 13 }}>
               <tspan style={{ fontFamily: "var(--mono)", fontWeight: 700 }}>{s.n}</tspan> {s.key === "candidates" ? "candidates" : s.key === "verified" ? "verified" : word(s.key)}
             </text>
           </g>
@@ -77,13 +77,13 @@ function Flow({ t }: { t: How["triage"] }) {
 
 export default function Triage({ how }: { how: How }) {
   const t = how.triage;
-  if (!t.candidates) return <Empty title="NO CANDIDATES">This run stored no event candidates.</Empty>;
+  if (!t.candidates) return <Empty title="No candidates">This run stored no event candidates.</Empty>;
   const a = t.arrival;
   const lastSent = a.sent[a.sent.length - 1], lastAns = a.answered[a.answered.length - 1];
   return (
-    <div className="grid" style={{ gap: 18 }}>
+    <div className="grid gap-4">
       <div className="card" data-reveal>
-        <div className="headline"><h2 style={{ margin: 0 }}>Where every candidate went</h2><Chip kind="ok">MEASURED · {t.candidates} stored events</Chip></div>
+        <div className="headline"><h2 className="m-0">Where every candidate went</h2><Chip kind="ok">MEASURED · {t.candidates} stored events</Chip></div>
         <Flow t={t} />
         <p className="source">First routing decision per event, then the later decision or answer for each one sent ({t.source}). The rules, in
           order, are in agents/router_agent.py: too old, too uncertain a track, the same track just asked about, then which backend. The thresholds
@@ -94,11 +94,11 @@ export default function Triage({ how }: { how: How }) {
           <h2>Sent against answered</h2>
           {lastSent ? <>
             <StepLines linear xLabel="wall s since the first send" yLabel="events, cumulative" series={[
-              { name: "sent", color: "#22d3ee", points: a.sent },
-              { name: "answered", color: "#34d399", points: a.answered },
-              { name: "refused or pushed out", color: "#ff4d6d", points: a.dropped },
+              { name: "sent", color: "var(--series-1)", points: a.sent },
+              { name: "answered", color: "var(--verified)", points: a.answered },
+              { name: "refused or pushed out", color: "var(--alert)", points: a.dropped },
             ]} />
-            <Legend items={[{ label: "sent to a model", color: "#22d3ee" }, { label: "answered", color: "#34d399" }, { label: "refused or pushed out", color: "#ff4d6d" }]} />
+            <Legend items={[{ label: "sent to a model", color: "var(--series-1)" }, { label: "answered", color: "var(--verified)" }, { label: "refused or pushed out", color: "var(--alert)" }]} />
             <p className="muted">The Router had sent {lastSent[1]} by {lastSent[0].toFixed(1)} s; the model had answered {lastAns ? `${lastAns[1]} by ${lastAns[0].toFixed(1)} s` : "none"}.
               A queue that is full refuses the request instead of making the fast loop wait.</p>
           </> : <p className="muted">Nothing was sent to a model in this run.</p>}

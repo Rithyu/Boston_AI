@@ -41,12 +41,12 @@ export default function Ask() {
 
   return (
     <div>
-      <Hero stage="STAGE 3 · ASK" glow="Ask" title="the records">
+      <Hero title="Ask the records">
         Answers are built from the stored events of run {run.run_id}: the question is parsed, turned into SQL, and the
         rows are listed with their evidence frames. If no row matches, it says so and no model is called.
       </Hero>
 
-      <div className="suggest" style={{ marginBottom: 22 }}>
+      <div className="suggest mb-5">
         {SUGGESTED.map((q) => <button key={q} onClick={() => void ask(q)} disabled={busy}>{q}</button>)}
       </div>
       <p className="source" style={{ marginTop: -10, marginBottom: 22 }}>
@@ -57,22 +57,22 @@ export default function Ask() {
           <div key={i} className="chat">
             <div className="bubble me">{t.q}</div>
             {t.error ? <ErrorPanel error={t.error} what="the question could not be answered" />
-              : !t.a ? <div className="bubble bot"><span className="loading" style={{ padding: 0 }}><span className="cursor" />READING THE RECORDS…</span></div>
+              : !t.a ? <div className="bubble bot"><span className="loading" style={{ padding: 0 }}><span className="cursor" />Reading the records…</span></div>
               : <div className={`bubble bot ${t.a.no_records ? "none" : ""}`}>
-                <div className="chips" style={{ marginBottom: 10 }}>
-                  {t.a.no_records ? <Chip kind="bad">NO RECORDS</Chip> : <Chip kind="ok">{t.a.total ?? t.a.rows.length} matching</Chip>}
+                <div className="chips mb-3">
+                  {t.a.no_records ? <Chip kind="bad">No records</Chip> : <Chip kind="ok">{t.a.total ?? t.a.rows.length} matching</Chip>}
                   <Chip kind="mono">{t.a.model_called ? `phrased by ${t.a.phraser}` : "no model called"}</Chip>
                   {t.a.fallback_reason && <Chip kind="warn">{t.a.fallback_reason}</Chip>}
                 </div>
                 <AnswerText text={t.a.answer} />
-                <div style={{ marginTop: 12 }}><button className="linkish" onClick={() => setOpen(t.a!)}>How it was answered ▸</button></div>
+                <div className="mt-3"><button className="linkish" onClick={() => setOpen(t.a!)}>How it was answered ▸</button></div>
               </div>}
           </div>
         ))}
         <div ref={end} />
       </div>
 
-      <form className="composer" onSubmit={submit} style={{ marginTop: 22 }}>
+      <form className="composer mt-5" onSubmit={submit}>
         <label className="sr-only" htmlFor="q">Question</label>
         <input id="q" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about cameras, times, zones, events…" autoComplete="off" />
         {meta?.cloud_phraser && (
@@ -80,10 +80,10 @@ export default function Ask() {
             <input type="checkbox" checked={phrase} onChange={(e) => setPhrase(e.target.checked)} /> Phrase
           </label>
         )}
-        <button className="btn-arcade" type="submit" disabled={busy || !text.trim()}>ASK ▸</button>
+        <button className="btn primary" type="submit" disabled={busy || !text.trim()}>Ask</button>
       </form>
 
-      <Drawer open={!!open} title="HOW IT WAS ANSWERED" onClose={() => setOpen(null)}>
+      <Drawer open={!!open} title="How it was answered" onClose={() => setOpen(null)}>
         {open && <AnswerTrace a={open} have={run.frames} />}
       </Drawer>
     </div>
@@ -128,7 +128,7 @@ function AnswerTrace({ a, have }: { a: ChatAnswer; have: Record<string, number> 
         <div className="table-wrap"><table className="t"><thead><tr><th>time</th><th>type</th><th>cameras</th><th>status</th></tr></thead>
           <tbody>{a.rows.map((r) => (
             <tr key={r.event_id}><td className="num">{r.t_start.toFixed(1)}–{r.t_end.toFixed(1)} s</td>
-              <td><Link className="glow" to={`/events/${r.event_id}`}>{typeName(r.type)}</Link></td>
+              <td><Link className="linkish" to={`/events/${r.event_id}`}>{typeName(r.type)}</Link></td>
               <td className="mono">{r.cameras.map(cam).join(", ")}</td><td>{r.status}</td></tr>))}</tbody></table></div>
       )}
       <h3>4 · Evidence frames · {a.evidence.length}</h3>

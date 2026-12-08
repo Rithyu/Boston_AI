@@ -36,7 +36,7 @@ export default function Incidents() {
 
   return (
     <div ref={ref}>
-      <Hero stage="STAGE 2 · INCIDENTS" glow="Cross-camera" title="stories">
+      <Hero title="Cross-camera incidents">
         An incident joins a departure on one camera to an arrival on another by timing and ground position. The link is
         tentative: there is no appearance re-identification, so it never claims it is the same person or object.
       </Hero>
@@ -45,7 +45,7 @@ export default function Incidents() {
 
       {tab === "incidents" && (incidents.error ? <ErrorPanel error={incidents.error} />
         : !incidents.data ? <Loading />
-        : incidents.data.length === 0 ? <Empty title="NO INCIDENT">This run joined no events across cameras.</Empty>
+        : incidents.data.length === 0 ? <Empty title="No incident">This run joined no events across cameras.</Empty>
         : <div className="masonry">
           {incidents.data.map((inc) => {
             const first = inc.events[0];
@@ -55,7 +55,7 @@ export default function Incidents() {
                                  label={`${cam(first.camera)} · ${first.t_start.toFixed(1)} s`} />}
                 <h3 style={{ textTransform: "capitalize" }}>{subject(inc)}</h3>
                 <IncidentPath inc={inc} />
-                <div className="chips" style={{ marginTop: 14 }}>
+                <div className="chips mt-4">
                   <Tentative />
                   <Chip kind="mono">{inc.events.length} events</Chip>
                   <Chip kind="mono">{inc.cameras.length} cameras</Chip>

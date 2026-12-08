@@ -69,6 +69,10 @@ _TYPE_WORDS: list[tuple[str, EventType]] = [
 _LABEL_SYNONYMS = {"people": "person", "persons": "person", "man": "person", "men": "person", "woman": "person",
                    "women": "person", "worker": "person", "workers": "person", "pedestrian": "person",
                    "pedestrians": "person", "boxes": "box", "forklifts": "forklift", "pallets": "pallet"}
+# Words for cartons. With the YOLOE vocabulary (D-065) the detector's carton class is "stack of boxes"; when a
+# run has that label these words filter by it, otherwise they stay "box" (no such label -> no records).
+_BOX_WORDS = {"box", "boxes", "carton", "cartons", "crate", "crates", "stack", "stacks"}
+_STACK_LABEL = "stack of boxes"
 _OBJECT_WORDS = {"person", "forklift", "pallet", "box", "cart", "trolley", "vehicle", "car", "truck", "bicycle",
                  "ladder", "suitcase", "backpack", "chair", "bus", "dog", "handbag", "bottle", "tv"}
 _EVENT_WORDS = re.compile(r"\bhappen(?:s|ed|ing)?\b|\bevents?\b|\bactivity\b|\bgoing on\b|\banything\b|"
@@ -269,7 +273,7 @@ def parse_question(text: str, vocab: Vocabulary, *, _anchor: bool = False) -> Pa
     known = set(vocab.labels) | _OBJECT_WORDS
     for m in re.finditer(r"\b[a-z]+\b", low):
         w = m.group(0)
-        lab = _LABEL_SYNONYMS.get(w, w)
+        lab = _STACK_LABEL if w in _BOX_WORDS and _STACK_LABEL in vocab.labels else _LABEL_SYNONYMS.get(w, w)
         if lab not in known and lab.endswith("s") and lab[:-1] in known:
             lab = lab[:-1]
         if lab in known:

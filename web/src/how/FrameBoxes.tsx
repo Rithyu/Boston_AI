@@ -15,8 +15,8 @@ export function FrameBoxes({ camera, frame, have, size, boxes = [], tag, childre
     <div className="framebox">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${camera} frame ${frame}${boxes.length ? ` with ${boxes.length} boxes` : ""}`}>
         {ok ? <image href={frameUrl(camera, frame)} width={W} height={H} preserveAspectRatio="none" />
-            : <><rect width={W} height={H} fill="#0a0c12" />
-                <text x={W / 2} y={H / 2} textAnchor="middle" className="fb-missing">FRAME NOT EXTRACTED (main.py precompute)</text></>}
+            : <><rect width={W} height={H} fill="var(--frame-bg)" />
+                <text x={W / 2} y={H / 2} textAnchor="middle" className="fb-missing">Frame not extracted (main.py precompute)</text></>}
         {boxes.map((b, i) => (
           <g key={i}>
             <rect x={b.x1} y={b.y1} width={b.x2 - b.x1} height={b.y2 - b.y1} fill="none" stroke={b.color} strokeWidth={4}
@@ -32,6 +32,7 @@ export function FrameBoxes({ camera, frame, have, size, boxes = [], tag, childre
   );
 }
 
-const PALETTE = ["#22d3ee", "#ff3ea5", "#ffb547", "#34d399", "#a78bfa", "#f97316", "#60a5fa", "#f472b6"];
+// Drawn over video frames: the on-video palette (app.css), which is the same in both themes.
+const PALETTE = ["var(--video-person)", "var(--video-stack)", "var(--video-pallet)", "var(--video-robot)", "var(--video-forklift)", "var(--video-other)"];
 /** A stable colour per track number, so one id keeps its colour along a filmstrip. */
 export const trackColor = (trackId: string) => PALETTE[(parseInt(trackId.split(":").pop() ?? "0", 10) || 0) % PALETTE.length];

@@ -31,19 +31,20 @@ export function Tentative() {
   return <Chip kind="tentative" title="Cross-camera identity is never confirmed: no appearance re-identification">TENTATIVE identity</Chip>;
 }
 
-export function Hero({ stage, title, glow, children, actions, aside }: {
-  stage: string; title: string; glow?: string; children?: ReactNode; actions?: ReactNode; aside?: ReactNode;
+/** Page header: an optional eyebrow (the section), the title, one line of description, actions on the right. */
+export function Hero({ eyebrow, title, children, actions, aside }: {
+  eyebrow?: string; title: ReactNode; children?: ReactNode; actions?: ReactNode; aside?: ReactNode;
 }) {
   return (
-    <section className={`hero ${aside ? "with-aside" : ""}`} data-reveal>
+    <header className={`hero ${aside ? "with-aside" : ""}`} data-reveal>
       <div>
-        <div className="stage">{stage}</div>
-        <h1>{glow ? <><span className="glow">{glow}</span> {title}</> : title}</h1>
+        {eyebrow && <div className="stage">{eyebrow}</div>}
+        <h1>{title}</h1>
         {children && <p>{children}</p>}
         {actions && <div className="actions">{actions}</div>}
       </div>
       {aside && <div className="hero-aside">{aside}</div>}
-    </section>
+    </header>
   );
 }
 
@@ -78,7 +79,7 @@ export function Drawer({ open, title, onClose, children }: { open: boolean; titl
     <>
       <div className="scrim" onClick={onClose} />
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
-        <header><h2>{title}</h2><button className="btn" onClick={onClose} aria-label="Close">✕ Close</button></header>
+        <header><h2>{title}</h2><button className="btn" onClick={onClose}>Close</button></header>
         {children}
       </aside>
     </>
@@ -90,22 +91,22 @@ export function Source({ summary, children }: { summary: ReactNode; children?: R
   const [open, setOpen] = useState(false);
   return (
     <div className="source">
-      {summary}{children && <> · <button onClick={() => setOpen(true)}>Source ▸</button></>}
-      {children && <Drawer open={open} title="SOURCE" onClose={() => setOpen(false)}>{children}</Drawer>}
+      {summary}{children && <> · <button onClick={() => setOpen(true)}>View source</button></>}
+      {children && <Drawer open={open} title="Source" onClose={() => setOpen(false)}>{children}</Drawer>}
     </div>
   );
 }
 
-export function Loading({ what = "LOADING" }: { what?: string }) {
+export function Loading({ what = "Loading" }: { what?: string }) {
   return <div className="loading" role="status"><span className="cursor" />{what}…</div>;
 }
 
 export function ErrorPanel({ error, what, hint }: { error: Error; what?: string; hint?: string }) {
   return (
     <div className="card panel-error" role="alert">
-      <div className="pixel">GAME OVER · {what ?? "this part could not be drawn"}</div>
-      <p style={{ marginBottom: 0 }}><span className="mono">{error.message}</span></p>
-      <p className="muted" style={{ marginBottom: 0 }}>Details are in the terminal running <span className="mono">main.py app</span>.
+      <div className="pixel">Something went wrong · {what ?? "this part could not be drawn"}</div>
+      <p><span className="mono">{error.message}</span></p>
+      <p className="muted mb-0">Details are in the terminal running <span className="mono">main.py app</span>.
         Nothing here is replaced by a placeholder.{hint ? ` ${hint}` : ""}</p>
     </div>
   );
@@ -120,7 +121,7 @@ export function Thumb({ camera, frame, have, label }: { camera: string; frame: n
   return (
     <div className="thumb">
       {ok ? <img src={frameUrl(camera, frame!)} alt={`${camera} frame ${frame}`} loading="lazy" />
-          : <div className="missing">FRAME NOT EXTRACTED<br />(main.py precompute)</div>}
+          : <div className="missing">Frame not extracted<br />(main.py precompute)</div>}
       <span className="tag">{label ?? camera}</span>
     </div>
   );
@@ -131,7 +132,7 @@ export function Stat({ k, v, unit, digits = 0, accent }: { k: string; v: Num | u
   return (
     <div className="stat">
       <div className="k">{k}</div>
-      {s === null ? <div style={{ marginTop: 10 }}><NM /></div>
+      {s === null ? <div className="nmwrap"><NM /></div>
                   : <div className={`v ${accent ? "accent" : ""}`}>{s}{unit && <span className="u">{unit}</span>}</div>}
     </div>
   );

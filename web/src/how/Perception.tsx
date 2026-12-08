@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useApi, type How, type HowPerception } from "../lib/api";
 import { cam } from "../lib/format";
+import { classToken } from "../lib/theme";
 import { useRun } from "../lib/run";
 import { Chip, ErrorPanel, Loading, NM, Val } from "../components/ui";
 import { FrameBoxes, trackColor } from "./FrameBoxes";
@@ -24,7 +25,7 @@ export default function Perception({ how }: { how: How }) {
   const d = p.data;
 
   return (
-    <div className="grid" style={{ gap: 18 }}>
+    <div className="grid gap-4">
       <div className="card" data-reveal>
         <div className="headline">
           <div className="chips">
@@ -45,7 +46,7 @@ export default function Perception({ how }: { how: How }) {
             <div><div className="step-k">2 · THE DETECTOR'S BOXES</div>
               {d.detections
                 ? <FrameBoxes camera={camera} frame={frame} have={have} size={size}
-                              boxes={d.detections.map((x) => ({ ...x.bbox, label: `${x.label} ${x.confidence.toFixed(2)}`, color: "#ffb547" }))} />
+                              boxes={d.detections.map((x) => ({ ...x.bbox, label: `${x.label} ${x.confidence.toFixed(2)}`, color: `var(--${classToken(x.label)})` }))} />
                 : <div className="framebox empty-frame"><NM text="raw detections are not stored for this run" /></div>}
             </div>
             <div><div className="step-k">3 · TRACKS (BYTETRACK IDS)</div>
@@ -78,9 +79,9 @@ export default function Perception({ how }: { how: How }) {
         <div className="card" data-reveal>
           <h2>5 · The SceneState it published</h2>
           {d.scene_state
-            ? <><p className="muted" style={{ marginTop: 0 }}>As stored in <span className="mono">{d.file}</span>, line {frame + 1}.</p>
+            ? <><p className="muted mt-0">As stored in <span className="mono">{d.file}</span>, line {frame + 1}.</p>
                 <pre className="code">{JSON.stringify(d.scene_state, null, 2)}</pre></>
-            : <><p className="muted" style={{ marginTop: 0 }}>SceneState messages are not stored whole for this run; the tracks it carried are in
+            : <><p className="muted mt-0">SceneState messages are not stored whole for this run; the tracks it carried are in
                 track_observations:</p><pre className="code">{JSON.stringify(d.tracks, null, 2)}</pre></>}
         </div>
         <div className="card" data-reveal>
@@ -93,11 +94,11 @@ export default function Perception({ how }: { how: How }) {
             <div className="kv"><span>tracker settings</span><b>{d.detector.tracker ?? "not recorded"}</b></div>
             <p className="source">From {d.detector.source}, the recorded perception run.</p>
           </> : <NM text="the detector settings of this run's perception are not stored" />}
-          <div className="section-title" style={{ fontSize: 11, marginTop: 18 }}>MEASURED, THAT RUN</div>
+          <div className="subhead">Measured, that run</div>
           {d.timing ? <>
             <div className="kv"><span>one batch of {run.cameras.length} frames, median</span><b><Val v={d.timing.detect_p50_ms} unit="ms" /></b></div>
             <div className="kv"><span>99th percentile</span><b><Val v={d.timing.detect_p99_ms} unit="ms" /></b></div>
-            <div className="chips" style={{ marginTop: 10 }}><Chip kind="mono">{d.timing.file}</Chip>
+            <div className="chips mt-3"><Chip kind="mono">{d.timing.file}</Chip>
               <Chip kind={d.timing.condition.startsWith("controlled") ? "ok" : "warn"}>{d.timing.condition}</Chip></div>
           </> : <NM text="no perception report for this run" />}
           <p className="source">Files: agents/perception_agent.py, services/detector.py, services/tracker.py.</p>

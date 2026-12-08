@@ -41,17 +41,17 @@ export default function Why({ how }: { how: How }) {
   const measuredRate = b.scene_s ? t.candidates / b.scene_s : null;
 
   return (
-    <div className="grid" style={{ gap: 18 }}>
+    <div className="grid gap-4">
       <div className="split">
         <div className="card" data-reveal>
-          <div className="headline"><h2 style={{ margin: 0 }}>If every frame went to the model</h2><Chip kind="warn">CALCULATED</Chip></div>
+          <div className="headline"><h2 className="m-0">If every frame went to the model</h2><Chip kind="warn">CALCULATED</Chip></div>
           {!ready ? <p className="muted">Fill in every input to calculate. {b.options.length === 0 && <>No measured model latency was found for a default: <NM /></>}</p> : <>
             <HBars log unit=" /s" items={[
-              { label: "frames arriving", value: arrive, color: "#ff4d6d" },
-              { label: "frames the model can answer", value: answer, color: "#22d3ee" },
-              { label: "event candidates in this run", value: measuredRate, color: "#34d399", note: "(rows)" },
+              { label: "frames arriving", value: arrive, color: "var(--alert)" },
+              { label: "frames the model can answer", value: answer, color: "var(--series-1)" },
+              { label: "event candidates in this run", value: measuredRate, color: "var(--verified)", note: "(rows)" },
             ]} />
-            <div className="statstrip" style={{ marginTop: 14 }}>
+            <div className="statstrip mt-4">
               <div className="stat"><div className="k">falls behind by</div>
                 <div className="v">{behind! > 0 ? fmt(behind!, 1) : "0"}<span className="u">frames/s</span></div></div>
               <div className="stat"><div className="k">waiting after {dur(secs as number)}</div>
@@ -59,7 +59,7 @@ export default function Why({ how }: { how: How }) {
               <div className="stat"><div className="k">last frame answered after</div>
                 <div className="v">{dur(lastAnswer!)}</div></div>
             </div>
-            <p className="muted" style={{ marginBottom: 0 }}>
+            <p className="muted mb-0">
               {behind! > 0
                 ? <>Every second of video adds {fmt(behind!, 1)} frames the model has not reached. For {dur(secs as number)} of video the answer to the last frame
                     would come {dur(lastAnswer!)} after the start, so nothing it said would be current.</>
@@ -80,13 +80,13 @@ export default function Why({ how }: { how: How }) {
             <Field id="c-par" label="calls at once" value={par} onChange={setPar} min={1} hint="the Reasoner makes one call at a time" />
           </div>
           {b.options.length > 0 && <>
-            <div className="section-title" style={{ fontSize: 11, marginTop: 16 }}>MEASURED CALL TIMES</div>
+            <div className="subhead">Measured call times</div>
             <div className="rows">
               {b.options.map((o, i) => (
                 <button key={o.file + i} className={`row ${opt === i ? "p1" : ""}`} style={{ textAlign: "left", cursor: "pointer" }}
                         onClick={() => { setOpt(i); setCall(+(o.ms / 1000).toFixed(2)); }} aria-pressed={opt === i}>
                   <span className="t mono">{fmt(o.ms / 1000, 1)} s</span>
-                  <span className="what">{o.label}<div className="faint mono" style={{ fontSize: 13 }}>{o.file} · {o.condition ?? "condition not recorded"}</div></span>
+                  <span className="what">{o.label}<div className="faint mono fs-sm">{o.file} · {o.condition ?? "condition not recorded"}</div></span>
                 </button>
               ))}
             </div>
@@ -95,8 +95,8 @@ export default function Why({ how }: { how: How }) {
       </div>
 
       <div className="card" data-reveal>
-        <div className="headline"><h2 style={{ margin: 0 }}>What this run did instead</h2><Chip kind="ok">MEASURED · stored rows</Chip></div>
-        <p style={{ marginTop: 0 }}>
+        <div className="headline"><h2 className="m-0">What this run did instead</h2><Chip kind="ok">Measured · stored rows</Chip></div>
+        <p className="mt-0">
           The fast loop looks at every frame but asks no model. It turns tracks into event candidates with rules, and the Router
           sends a model only the ones worth a call. In this run: <b className="mono">{t.candidates}</b> candidates from {b.scene_s ? dur(b.scene_s) : "an unknown length"} of
           video on {b.cameras ?? "?"} cameras, <b className="mono">{t.sent}</b> sent to a model, <b className="mono">{t.after_send.answered ?? 0}</b> answered,

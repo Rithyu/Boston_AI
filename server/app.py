@@ -220,6 +220,7 @@ class Api:
         t0, fps = self._t0(run), self._ctx(run)["fps"]
         reg, proj, overlap = _registry(self.settings)
         pts = self._read(("ground", run), lambda r: db.ground_points(r, run, proj))
+        gdoc = self._read(("ground_tracks", run), lambda r: db.ground_tracks(r, run)) or {}
         incs = self._read(("incidents", run), lambda r: db.incidents(r, run, t0))
         by_track: dict[str, list[dict]] = {}
         for p in pts:
@@ -244,7 +245,12 @@ class Api:
                      "region": [list(p) for p in overlap.region],
                      "points": [{"track_id": p["track_id"], "label": p["label"], "t_s": p["frame"] / fps,
                                  "x": p["x"], "y": p["y"]} for p in pts],
-                     "links": links, "source": Path(self.settings.calibration_path).name, "every_n_frames": 5})
+                     "links": links, "source": Path(self.settings.calibration_path).name, "every_n_frames": 5,
+                     # floor-plane tracks (D-066): one path per global id; null when the run stored none
+                     "global_tracks": [{"gid": g["gid"], "label": g["label"], "cameras": g["cameras"],
+                                        "identity_status": g["identity_status"], "path": g["path"]}
+                                       for g in gdoc.get("global_tracks", [])] if gdoc else None,
+                     "ground_summary": gdoc.get("summary") if gdoc else None})
 
     async def agents(self, request: Request) -> Response:
         run = request.path_params["run"]

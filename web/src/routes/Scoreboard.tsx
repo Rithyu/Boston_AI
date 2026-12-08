@@ -8,7 +8,7 @@ import { Bars, BoxPlot, Legend } from "../charts/charts";
 import { Chip, Empty, ErrorPanel, Hero, Loading, NM, Source, Tabs, Val } from "../components/ui";
 
 type Tab = "findings" | "speed" | "accuracy";
-const NO_DEVICE = "#5b6478";
+const NO_DEVICE = "var(--faint)";
 export const cfgLabel = (r: LiveRow) => (r.slow_loop === "stub" ? "stub (no model)" : `VLM ${r.local_model ?? "model not recorded"}`);
 const devLabel = (d: string | null) => `detector on ${d ?? "device not recorded"}`;
 export const WINDOWS = "Windows 11 (Ryzen 7735U): reports not on this machine, see DECISIONS D-044";
@@ -29,18 +29,18 @@ export default function Scoreboard() {
 
   return (
     <div ref={ref}>
-      <Hero stage="STAGE 5 · SCOREBOARD" glow="High" title="scores, measured">
+      <Hero title="Scoreboard" eyebrow="Measured results">
         Every figure here is read from a report file on this machine, with the file named under it. Nothing is typed in;
         a figure a report does not hold reads "not measured".
       </Hero>
-      <div className="chips" style={{ marginBottom: 22 }}>
+      <div className="chips mb-5">
         {machines.map((m) => <Chip key={m} kind="mono">machine: {m}</Chip>)}
         {conds.map((c) => <Chip key={c} kind={c.startsWith("controlled") ? "ok" : "warn"}>{c}</Chip>)}
         <NM text={WINDOWS} />
       </div>
       <Tabs label="Scoreboard" value={tab} onChange={setTab}
-            tabs={[{ id: "findings", label: "FINDINGS" }, { id: "speed", label: "SPEED" }, { id: "accuracy", label: "ACCURACY" }]} />
-      {err ? <ErrorPanel error={err} what="the reports could not be read" /> : !ready ? <Loading what="READING REPORTS" />
+            tabs={[{ id: "findings", label: "Findings" }, { id: "speed", label: "Speed" }, { id: "accuracy", label: "Accuracy" }]} />
+      {err ? <ErrorPanel error={err} what="the reports could not be read" /> : !ready ? <Loading what="Reading reports" />
         : tab === "findings" ? <Findings live={live.data!} triage={triage.data!} score={score.data!} />
         : tab === "speed" ? <Speed perc={perc.data!} live={live.data!} bench={bench.data!} />
         : <Accuracy score={score.data!} />}
@@ -103,10 +103,10 @@ function Findings({ live, triage, score }: { live: LiveRow[]; triage: TriageRun[
           stationary objects (P3), then appearances and disappearances (P5). Per priority, events sent and how many got an answer.</p>
         {triage.length === 0 ? <NM text="no run with a routing log" /> : triage.map((t) => (
           <div key={t.file}>
-            <Legend items={[{ label: "sent", color: "#3a4258" }, { label: "answered", color: "#34d399" }]} />
+            <Legend items={[{ label: "sent", color: "var(--line-strong)" }, { label: "answered", color: "var(--verified)" }]} />
             <Bars height={240} yLabel="events" categories={t.table.map((x) => `P${x.priority}`)}
-                  series={[{ name: "sent", color: "#3a4258", values: t.table.map((x) => x.sent) },
-                           { name: "answered", color: "#34d399", values: t.table.map((x) => x.answered) }]} />
+                  series={[{ name: "sent", color: "var(--line-strong)", values: t.table.map((x) => x.sent) },
+                           { name: "answered", color: "var(--verified)", values: t.table.map((x) => x.answered) }]} />
             <p className="source">{t.file} · {t.mode ?? "mode not recorded"} · {t.condition}</p>
           </div>
         ))}
@@ -116,10 +116,10 @@ function Findings({ live, triage, score }: { live: LiveRow[]; triage: TriageRun[
         <p className="lede">Stepped mode against data/annotations/wh026.json. Zone entries are labelled exhaustively, so precision
           is stated for that type only; for the other types only how many labelled observations were found.</p>
         {!score ? <NM text="no score report" /> : <>
-          <Legend items={[{ label: "labelled", color: "#3a4258" }, { label: "found", color: "#22d3ee" }]} />
+          <Legend items={[{ label: "labelled", color: "var(--line-strong)" }, { label: "found", color: "var(--series-1)" }]} />
           <Bars height={260} yLabel="labelled observations" categories={score.per_type.map((t) => typeName(t.type))}
-                series={[{ name: "labelled", color: "#3a4258", values: score.per_type.map((t) => t.observations_labelled) },
-                         { name: "found", color: "#22d3ee", values: score.per_type.map((t) => t.observations_matched) }]} />
+                series={[{ name: "labelled", color: "var(--line-strong)", values: score.per_type.map((t) => t.observations_labelled) },
+                         { name: "found", color: "var(--series-1)", values: score.per_type.map((t) => t.observations_matched) }]} />
           <p className="source">{score.file} (detector on CPU, the reference profile). Cross-camera hand-off:
             {score.incident_recall ? ` ${score.incident_recall[0]}/${score.incident_recall[1]}` : " not measured"} under the strict rule, diagnosed in D-050 (Accuracy tab).</p>
         </>}
@@ -128,7 +128,7 @@ function Findings({ live, triage, score }: { live: LiveRow[]; triage: TriageRun[
       <Finding n={4} title="Bugs found by measuring, each pinned by a test" ids="D-035 · D-053 · D-055 · D-057">
         <p className="lede">None of these failed a unit test before it was measured. Each was fixed only after a test showed it.</p>
         <div className="table-wrap"><table className="t"><thead><tr><th>found by</th><th>bug</th><th>D</th></tr></thead><tbody>
-          {BUGS.map((b) => <tr key={b.test}><td>{b.by}</td><td>{b.bug}<div className="faint mono" style={{ fontSize: 12 }}>{b.test}</div></td><td className="mono">{b.d}</td></tr>)}
+          {BUGS.map((b) => <tr key={b.test}><td>{b.by}</td><td>{b.bug}<div className="faint mono fs-xs">{b.test}</div></td><td className="mono">{b.d}</td></tr>)}
         </tbody></table></div>
       </Finding>
     </div>
@@ -159,10 +159,10 @@ function Speed({ perc, live, bench }: { perc: PerceptionRow[]; live: LiveRow[]; 
         {perc.length === 0 ? <NM text="no perception report (main.py perceive)" /> : <div className="split">
           <Bars yLabel="ms per 4-image batch (p50, whisker to p99)" unit=" ms"
                 categories={perc.map((r) => `${r.device ?? "?"} · ${stamp(r.file)}`)}
-                series={[{ name: "p50", color: "#22d3ee", values: perc.map((r) => r.detect_p50_ms) }]}
+                series={[{ name: "p50", color: "var(--series-1)", values: perc.map((r) => r.detect_p50_ms) }]}
                 whiskers={[perc.map((r) => r.detect_p99_ms)]} />
           <div className="table-wrap"><table className="t"><thead><tr><th>file</th><th>device</th><th>p50 ms</th><th>p99 ms</th><th>images/s</th></tr></thead>
-            <tbody>{perc.map((r) => <tr key={r.file}><td className="mono" style={{ fontSize: 12 }}>{r.file}</td><td>{r.device ?? <NM text="not recorded" />}</td>
+            <tbody>{perc.map((r) => <tr key={r.file}><td className="mono fs-xs">{r.file}</td><td>{r.device ?? <NM text="not recorded" />}</td>
               <td className="num"><Val v={r.detect_p50_ms} digits={1} /></td><td className="num"><Val v={r.detect_p99_ms} digits={1} /></td>
               <td className="num"><Val v={r.images_per_s} digits={1} /></td></tr>)}</tbody></table>
             <p className="source" style={{ padding: "0 14px" }}>4 cameras × 300 frames at 5 fps, YOLO11n at 640. Real time needs 20 images/s.</p></div>
@@ -170,7 +170,7 @@ function Speed({ perc, live, bench }: { perc: PerceptionRow[]; live: LiveRow[]; 
       </div>
 
       <div className="card" data-reveal>
-        <div className="headline"><h2 style={{ margin: 0 }}>Live at 1× · detector and slow loop together</h2>
+        <div className="headline"><h2 className="m-0">Live at 1× · detector and slow loop together</h2>
           <label className="toggle"><input type="checkbox" checked={old} disabled={live.length === withDev.length} onChange={(e) => setOld(e.target.checked)} />
             Include {live.length - withDev.length} older report(s) without a recorded device</label></div>
         {rows.length === 0 ? <NM text="no live report with a recorded device" /> : <>
@@ -187,7 +187,7 @@ function Speed({ perc, live, bench }: { perc: PerceptionRow[]; live: LiveRow[]; 
           <p className="source">Where a configuration ran more than once, the charts show the newest report; the table lists all.</p>
           <Source summary={<>{rows.length} report(s). On Apple Silicon the MPS detector and the Ollama model share the GPU; on the CPU they do not.</>}>
             <div className="table-wrap"><table className="t"><thead><tr><th>file</th><th>detector</th><th>slow loop</th><th>dropped</th><th>VLM calls</th><th>VLM p50 s</th><th>VLM p99 s</th><th>condition</th></tr></thead>
-              <tbody>{rows.map((r) => <tr key={r.file}><td className="mono" style={{ fontSize: 12 }}>{r.file}</td><td>{r.device ?? <NM text="not recorded" />}</td>
+              <tbody>{rows.map((r) => <tr key={r.file}><td className="mono fs-xs">{r.file}</td><td>{r.device ?? <NM text="not recorded" />}</td>
                 <td>{cfgLabel(r)}</td><td className="num"><Val v={r.dropped_total} /></td><td className="num"><Val v={r.vlm_n} /></td>
                 <td className="num"><Val v={s(r.vlm_p50_ms)} digits={1} /></td><td className="num"><Val v={s(r.vlm_p99_ms)} digits={1} /></td><td>{r.condition}</td></tr>)}</tbody></table></div>
             <p>A stub slow loop makes no model call, so its model figures are not measured.</p>
@@ -222,7 +222,7 @@ function Speed({ perc, live, bench }: { perc: PerceptionRow[]; live: LiveRow[]; 
 }
 
 function Accuracy({ score }: { score: Score | null }) {
-  if (!score) return <Empty title="NO SCORE REPORT">Run <span className="mono">main.py score</span> on a stepped run.</Empty>;
+  if (!score) return <Empty title="No score report">Run <span className="mono">main.py score</span> on a stepped run.</Empty>;
   return (
     <div className="grid">
       <div className="card" data-reveal>
@@ -238,13 +238,13 @@ function Accuracy({ score }: { score: Score | null }) {
       </div>
 
       <div className="card" data-reveal>
-        <div className="headline"><h2 style={{ margin: 0 }}>Cross-camera hand-off · strict rule</h2>
+        <div className="headline"><h2 className="m-0">Cross-camera hand-off · strict rule</h2>
           <Chip kind={score.incident_recall && score.incident_recall[0] === score.incident_recall[1] ? "ok" : "bad"}>
             {score.incident_recall ? `${score.incident_recall[0]}/${score.incident_recall[1]} incidents` : "not measured"}</Chip></div>
         <p className="lede">An incident counts only if every camera's event in it matches the labelled event (tIoU pass). A diagnosed
           0/1 is reported as it is: the breakdown shows which camera failed and why (D-050).</p>
         {score.incidents.map((inc) => (
-          <div key={inc.label_incident_id} style={{ marginBottom: 14 }}>
+          <div className="mb-4" key={inc.label_incident_id}>
             <p className="mono">{inc.label_incident_id} · {inc.shared_cameras} cameras</p>
             <div className="table-wrap"><table className="t"><thead><tr><th>camera</th><th>labelled event</th><th>predicted event</th><th>tIoU</th><th>pass</th></tr></thead>
               <tbody>{inc.breakdown.map((b) => <tr key={b.camera_id}><td className="mono">{b.camera_id}</td><td className="mono">{b.label_event_id}</td>
@@ -258,9 +258,9 @@ function Accuracy({ score }: { score: Score | null }) {
       <div className="card" data-reveal>
         <h2>The answer key · {score.answer_key.events.length} labelled events</h2>
         <div className="table-wrap" style={{ maxHeight: 520, overflowY: "auto" }}><table className="t"><thead><tr><th>event</th><th>type</th><th>cameras</th><th>scene s</th><th>notes</th></tr></thead>
-          <tbody>{score.answer_key.events.map((e) => <tr key={e.event_id}><td className="mono" style={{ fontSize: 13 }}>{e.event_id}</td><td>{typeName(e.type)}</td>
+          <tbody>{score.answer_key.events.map((e) => <tr key={e.event_id}><td className="mono fs-sm">{e.event_id}</td><td>{typeName(e.type)}</td>
             <td className="mono">{e.camera_ids.join(", ")}</td><td className="num">{e.t_start.toFixed(1)}–{e.t_end.toFixed(1)}</td>
-            <td className="muted" style={{ fontSize: 14 }}>{e.notes ?? ""}</td></tr>)}</tbody></table></div>
+            <td className="muted fs-md">{e.notes ?? ""}</td></tr>)}</tbody></table></div>
         <Source summary={<>{score.file} · {score.condition}</>}>
           <p>Answer key: <span className="mono">{score.answer_key.file}</span>. Scored predictions and settings:</p>
           <pre className="code">{JSON.stringify(score.provenance, null, 2)}</pre>

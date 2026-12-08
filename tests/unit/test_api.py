@@ -113,3 +113,40 @@ def test_an_unknown_api_path_is_a_json_404_not_the_app_page(tmp_path):
     c = TestClient(create_app(FIXTURE, web_dist=dist))
     res = c.get("/api/runs/x/no-such-thing")
     assert res.status_code == 404 and res.json()["type"] == "http" and "id=root" not in res.text
+
+
+def test_floor_plane_tracks_reach_the_map_overlays_and_events(tmp_path):
+    import shutil
+    import sqlite3
+
+    from database.sqlite_repository import SqliteRepository
+
+    db = tmp_path / "copy.db"
+    src = sqlite3.connect(FIXTURE)
+    dst = sqlite3.connect(db)
+    src.backup(dst)
+    src.close()
+    dst.close()
+    repo = SqliteRepository(db)
+    run_id = repo.latest_run()
+    tid, = repo.con.execute("SELECT track_id FROM event_objects o JOIN events e ON e.event_id=o.event_id "
+                            "WHERE e.run_id=? LIMIT 1", (run_id,)).fetchone()
+    repo.put_artifact(run_id, "ground_tracks", {
+        "summary": {"global_tracks": 1}, "identity_status": "tentative",
+        "global_tracks": [{"gid": "G7", "label": "person", "identity_status": "tentative", "cameras": [tid.split(":")[0]],
+                           "members": [{"track_id": tid}], "path": [[0.0, 1.0, 2.0]]}]})
+    repo.close()
+    c = TestClient(create_app(db, web_dist=tmp_path / "no-dist"), raise_server_exceptions=False)
+    m = c.get(f"/api/runs/{run_id}/map").json()
+    assert m["global_tracks"][0]["gid"] == "G7" and m["global_tracks"][0]["identity_status"] == "tentative"
+    ev = [e for e in c.get(f"/api/runs/{run_id}/events").json() if tid in e["tracks"]]
+    assert ev and all(e["global_ids"] == ["G7"] for e in ev)
+    cam, num = tid.rsplit(":", 1)
+    rows = [r for frame in c.get(f"/api/runs/{run_id}/overlays").json()[cam].values() for r in frame if r[0] == int(num)]
+    assert rows and all(r[7] == "G7" for r in rows)
+    shutil.rmtree(tmp_path / "no-dist", ignore_errors=True)
+
+
+def test_a_run_without_floor_plane_tracks_says_so_with_null(client, run):
+    m = client.get(f"/api/runs/{run}/map").json()
+    assert m["global_tracks"] is None and m["ground_summary"] is None

@@ -64,9 +64,9 @@ export default function Loops({ how }: { how: How }) {
   }, [playing, speed, span]);
 
   if (bus.error) return <ErrorPanel error={bus.error} />;
-  if (!bus.data) return <Loading what="LOADING THE BUS LOG" />;
+  if (!bus.data) return <Loading what="Loading the bus log" />;
   const b = bus.data;
-  if (!b.n) return <Empty title="NO BUS LOG">This run stored no bus log, so there is nothing to replay.</Empty>;
+  if (!b.n) return <Empty title="No bus log">This run stored no bus log, so there is nothing to replay.</Empty>;
 
   const travel = TRAVEL_S * speed;
   const edgeState: Record<string, EdgeState> = {};
@@ -100,11 +100,11 @@ export default function Loops({ how }: { how: How }) {
   const refusedTotal = Object.values(perEdge).reduce((s, v) => s + v.no.length, 0);
 
   return (
-    <div className="grid" style={{ gap: 18 }}>
+    <div className="grid gap-4">
       <div className="card" data-reveal>
         <div className="headline">
           <div className="chips">
-            <button className="btn-arcade" onClick={() => { if (now >= span) setNow(start); setPlaying((p) => !p); }} aria-pressed={playing}>
+            <button className="btn primary" onClick={() => { if (now >= span) setNow(start); setPlaying((p) => !p); }} aria-pressed={playing}>
               {playing ? "❚❚ PAUSE" : "▶ PLAY"}</button>
             <div className="viewtoggle" role="group" aria-label="Replay speed">
               {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}
@@ -115,7 +115,7 @@ export default function Loops({ how }: { how: How }) {
           </div>
           <span className="mono" aria-live="off">{now.toFixed(1)} s <span className="faint">of {span.toFixed(1)} s</span></span>
         </div>
-        <p className="muted" style={{ marginTop: 0 }}>
+        <p className="muted mt-0">
           The fast loop's last message went out at <b className="mono">{fastEnd.toFixed(2)} s</b>.{" "}
           {slowFirst !== null
             ? <>The first model answer came back at <b className="mono">{slowFirst.toFixed(1)} s</b>, the last at <b className="mono">{slowEnd.toFixed(1)} s</b>.</>
@@ -130,10 +130,10 @@ export default function Loops({ how }: { how: How }) {
                  label="The six agents and the bus channels between them, replaying the recorded bus log">
           {dots}
         </Diagram>
-        <div className="chips" style={{ marginTop: 8 }}>
+        <div className="chips mt-2">
           <Chip kind="accent">● delivered into a queue</Chip>
           <Chip kind="bad">✕ refused: the queue was full</Chip>
-          <span className="muted" style={{ fontSize: 14 }}>Numbers on an edge: messages so far · ✕ refused so far. Click an agent.</span>
+          <span className="muted fs-md">Numbers on an edge: messages so far · ✕ refused so far. Click an agent.</span>
         </div>
         {reducedMotion() && <p className="source">Reduced motion is on: the replay does not start by itself; drag the slider to move through it.</p>}
         <p className="source">
@@ -170,19 +170,19 @@ function AgentCard({ agent, chans, total, sample, file }: {
       <div className="card">
         <h2>{AGENT_LABEL[agent]}</h2>
         <h3 style={{ fontWeight: 500 }}>{JOB[agent]}</h3>
-        <p className="muted" style={{ marginTop: 0 }}>File: <span className="mono">{file}</span></p>
-        <div className="section-title" style={{ fontSize: 11, marginTop: 14 }}>IN</div>
+        <p className="muted mt-0">File: <span className="mono">{file}</span></p>
+        <div className="subhead">IN</div>
         {ins.length ? ins.map((c) => row(c, agent)) : <p className="muted">Reads the camera frames (the frames channel is outside the six agents).</p>}
-        <div className="section-title" style={{ fontSize: 11, marginTop: 14 }}>OUT</div>
+        <div className="subhead">OUT</div>
         {outs.length ? outs.flatMap((c) => c.to.map((to) => row(c, to))) : <p className="muted">Publishes nothing on the bus: it writes rows to SQLite.</p>}
         {[...ins, ...outs].filter((c) => c.note).map((c) => <p key={c.name} className="source"><span className="mono">{c.name}</span>: {c.note}</p>)}
       </div>
       <div className="card">
-        <h2>A REAL MESSAGE IT SENT</h2>
+        <h2>A real message it sent</h2>
         {!sample ? <Loading /> : !hop
           ? <p className="muted">{outs.length ? <NM text="no stored copy for the traced event" /> : "Memory sends no message; what it writes is every row the other screens show."}</p>
           : <>
-            <p className="muted" style={{ marginTop: 0 }}>Hop {hop.hop} of the traced event, <b>{hop.message_type}</b>, as stored in <span className="mono">{hop.table ?? "nowhere"}</span>.
+            <p className="muted mt-0">Hop {hop.hop} of the traced event, <b>{hop.message_type}</b>, as stored in <span className="mono">{hop.table ?? "nowhere"}</span>.
               {hop.note ? ` ${hop.note}` : ""}</p>
             <pre className="code">{JSON.stringify(hop.message, null, 2)}</pre>
           </>}

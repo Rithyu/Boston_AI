@@ -40,7 +40,7 @@ export default function Follow({ how }: { how: How }) {
     return () => { tw.kill(); };
   }, [step, id, inbound, h]);
 
-  if (!how.tour.events.length) return <Empty title="NO TRACE">This run stored no event trace to follow.</Empty>;
+  if (!how.tour.events.length) return <Empty title="No trace">This run stored no event trace to follow.</Empty>;
   const choice = how.tour.events.find((e) => e.event_id === id);
   const total = list.reduce((s, x) => s + (x.ms_since_prev ?? 0), 0);
   const ev = detail.data;
@@ -48,12 +48,12 @@ export default function Follow({ how }: { how: How }) {
   const endXY = inbound && h ? edgeLine(inbound, h.agent).slice(2) : h ? (POS[h.agent] ?? [0, 0]) : [0, 0];
 
   return (
-    <div className="grid" style={{ gap: 18 }}>
+    <div className="grid gap-4">
       <div className="card" data-reveal>
         <div className="headline">
           <div>
-            <h2 style={{ margin: 0 }}>{choice ? `${typeName(choice.type)} · ${cam(choice.camera)} · ${choice.t_start.toFixed(1)} s` : "Traced event"}</h2>
-            <div className="chips" style={{ marginTop: 10 }}>
+            <h2 className="m-0">{choice ? `${typeName(choice.type)} · ${cam(choice.camera)} · ${choice.t_start.toFixed(1)} s` : "Traced event"}</h2>
+            <div className="chips mt-3">
               {choice?.zone && <Chip kind="mono">zone {choice.zone}</Chip>}
               {choice?.tracks.map((t) => <Chip key={t} kind="mono">{t}</Chip>)}
               <Verdict v={choice?.verdict} />
@@ -80,10 +80,10 @@ export default function Follow({ how }: { how: How }) {
                    label={`Hop ${h?.hop}: ${h?.agent} ${h?.action}`}>
             <circle ref={pulse} className="dg-pulse" r={8} cx={endXY[0]} cy={endXY[1]} style={{ visibility: inbound ? "visible" : "hidden" }} />
           </Diagram>
-          <div className="headline" style={{ marginTop: 8 }}>
+          <div className="headline mt-2">
             <button className="btn" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>◀ Previous hop</button>
             <span className="muted">Hop {h?.hop} of {list.length - 1} · end to end <Val v={list.length > 1 ? total : null} unit="ms" digits={1} /></span>
-            <button className="btn-arcade" onClick={() => setStep((s) => Math.min(list.length - 1, s + 1))} disabled={step >= list.length - 1}>NEXT HOP ▶</button>
+            <button className="btn primary" onClick={() => setStep((s) => Math.min(list.length - 1, s + 1))} disabled={step >= list.length - 1}>Next hop</button>
           </div>
         </>}
       </div>
@@ -91,16 +91,16 @@ export default function Follow({ how }: { how: How }) {
       {h && <div className="split">
         <div className="card" data-reveal>
           <div className="headline">
-            <h2 style={{ margin: 0 }}>{h.hop}. {AGENT_LABEL[h.agent] ?? h.agent} · {h.action}</h2>
+            <h2 className="m-0">{h.hop}. {AGENT_LABEL[h.agent] ?? h.agent} · {h.action}</h2>
             <span className="mono">{h.ms_since_prev === null ? <Chip>start of the trace</Chip> : <>+<Val v={h.ms_since_prev} unit="ms" digits={h.ms_since_prev < 10 ? 2 : 0} /></>}</span>
           </div>
-          <p style={{ marginTop: 0 }}>{JOB[h.agent]}.{" "}
+          <p className="mt-0">{JOB[h.agent]}.{" "}
             {h.ms_since_prev === null ? <>The trace starts with the <b>{h.message_type}</b> it published.</>
               : received ? <>It received the <b>{h.message_type}</b> on <span className="mono">{received.name}</span> (capacity {received.capacity}, {received.policy.replace(/_/g, " ")}).</>
               : <>It took the event from <span className="mono">{inbound?.name ?? "no drawn channel"}</span>{inbound ? ` (capacity ${inbound.capacity}, ${inbound.policy.replace(/_/g, " ")})` : ""} and
                   produced the <b>{h.message_type}</b>.</>}</p>
           {h.agent === "reasoner" && <p className="muted">This hop's time includes the wait in the Reasoner's queue, not only the model call.</p>}
-          <p className="muted" style={{ marginBottom: 6 }}>The message, as stored in <span className="mono">{h.table ?? "no table"}</span>.{h.note ? ` ${h.note}` : ""}</p>
+          <p className="muted mb-2">The message, as stored in <span className="mono">{h.table ?? "no table"}</span>.{h.note ? ` ${h.note}` : ""}</p>
           {h.message ? <pre className="code">{JSON.stringify(h.message, null, 2)}</pre> : null}
         </div>
         <div className="card" data-reveal>
@@ -108,7 +108,7 @@ export default function Follow({ how }: { how: How }) {
           {ev && frame ? <Thumb camera={frame.camera_id} frame={frame.frame_index} have={run?.frames[frame.camera_id]}
                                 label={`${cam(frame.camera_id)} · frame ${frame.frame_index}`} /> : detail.error ? <ErrorPanel error={detail.error} /> : <Loading />}
           {choice && <div className="actions" style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button className="btn-arcade" onClick={() => nav(`/?t=${choice.t_start.toFixed(1)}&follow=${choice.tracks.join(",")}`)}>▶ PLAY IN FLOOR</button>
+            <button className="btn primary" onClick={() => nav(`/?t=${choice.t_start.toFixed(1)}&follow=${choice.tracks.join(",")}`)}>Play in floor view</button>
             <button className="btn" onClick={() => nav(`/events/${choice.event_id}`)}>Event details ▸</button>
           </div>}
           <p className="source">Times: perf_counter between hops (trace_hops.ms_since_prev). Messages: events, message_json,

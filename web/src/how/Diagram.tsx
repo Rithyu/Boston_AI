@@ -68,8 +68,8 @@ export function Diagram({ channels, highlight, focusEdge, edgeState, active, onP
   };
   return (
     <svg className="diagram" viewBox={`0 0 ${VB.w} ${VB.h}`} role="img" aria-label={label}>
-      <text className="dg-loop" x={40} y={44}>FAST LOOP · keeps up with the cameras</text>
-      <text className="dg-loop" x={BOUNDARY_X + 24} y={44}>SLOW LOOP · works through what the router sends</text>
+      <text className="dg-loop" x={40} y={44}>Fast loop · keeps up with the cameras</text>
+      <text className="dg-loop" x={BOUNDARY_X + 24} y={44}>Slow loop · works through what the router sends</text>
       <line className="dg-boundary" x1={BOUNDARY_X} x2={BOUNDARY_X} y1={60} y2={MEM.y - 14} />
       {edges.map(({ c, to, key }) => {
         const [x1, y1, x2, y2] = edgeLine(c, to);
@@ -86,7 +86,7 @@ export function Diagram({ channels, highlight, focusEdge, edgeState, active, onP
       })}
       <defs>
         <marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M0,0 L10,5 L0,10 z" fill="#4b5672" />
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--line-strong)" />
         </marker>
       </defs>
       {Object.keys(POS).map(node)}
@@ -95,7 +95,7 @@ export function Diagram({ channels, highlight, focusEdge, edgeState, active, onP
          aria-label={onPick ? "MEMORY: show its job and inputs" : undefined}
          onKeyDown={onPick ? (e) => (e.key === "Enter" || e.key === " ") && onPick("memory") : undefined}>
         <rect x={MEM.x} y={MEM.y} width={MEM.w} height={MEM.h} rx={18} />
-        <text className="dg-name" x={MEM.x + MEM.w / 2} y={MEM.y + 34} textAnchor="middle">MEMORY</text>
+        <text className="dg-name" x={MEM.x + MEM.w / 2} y={MEM.y + 34} textAnchor="middle">Memory</text>
         <text className="dg-job" x={MEM.x + MEM.w / 2} y={MEM.y + 58} textAnchor="middle">every message → SQLite (the rows every other screen reads)</text>
       </g>
       {children}

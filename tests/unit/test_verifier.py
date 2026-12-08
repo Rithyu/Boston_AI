@@ -158,3 +158,29 @@ def test_helpers():
     assert normalise_label("Suitcases", vocab) == "suitcase"
     assert normalise_label("forklift", vocab) == "forklift"
     assert is_identity_claim("Same person as before") and not is_identity_claim("a person walks")
+
+
+BAKED = Path(__file__).resolve().parents[2] / "data" / "weights" / "yoloe-11s-wh026.pt"
+
+
+@pytest.mark.skipif(not BAKED.is_file(), reason="baked YOLOE weights not on disk (data/scripts/bake_yoloe.py)")
+def test_the_baked_detector_outputs_exactly_the_vocabulary_file():
+    from infrastructure.detector_vocab import load_vocabulary
+    from services.detector import weights_labels
+
+    assert weights_labels(BAKED) == load_vocabulary()
+
+
+def test_a_run_is_verified_against_the_vocabulary_of_the_weights_that_recorded_it(tmp_path):
+    from services.detector import weights_labels
+
+    assert weights_labels(tmp_path / "yolo11n.pt") == LABELS  # recorded with yolo11n: COCO, even if not on disk
+    with pytest.raises(FileNotFoundError):
+        weights_labels(tmp_path / "yoloe-11s-wh026.pt")  # any other missing file: never guessed
+
+
+def test_a_box_is_not_a_stack_of_boxes_to_the_verifier():
+    vocab = frozenset(["person", "stack of boxes", "pallet", "forklift", "mobile robot"])
+    assert normalise_label("stacks of boxes", vocab) == "stacks of boxes"  # not in vocabulary: stays uncertain
+    assert normalise_label("Stack of boxes", vocab) == "stack of boxes"
+    assert normalise_label("boxes", vocab) == "boxes"  # a count of boxes is not a count of stacks

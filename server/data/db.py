@@ -87,7 +87,25 @@ def run_info(repo: SqliteRepository, run_id: str) -> dict:
             # Where the run's frames came from: `main.py live` decodes the video files at 1x (live_*); every other
             # run replays recorded SceneStates. replay_recorded_* runs also replay recorded model answers (D-063).
             "live": run_id.startswith("live_"), "recorded_answers": run_id.startswith("replay_recorded"),
-            "replay": art.get("replay")}
+            "replay": art.get("replay"), "detector": _detector(art, cfg, run_id)}
+
+
+def _detector(art: dict, cfg: dict, run_id: str) -> str | None:
+    """The detector weights file a run's tracks came from (D-065), or None when nothing records it. Runs written
+    before Step 7 name no detector; their recording's meta.json does (no setting there means yolo11n.pt)."""
+    if art.get("detector"):
+        return str(art["detector"])
+    if run_id.startswith("live_"):
+        sub = cfg.get("weights_subpath")
+        return Path(sub).name if sub else None
+    src = art.get("source_run")
+    if not src:
+        return None
+    meta = PROJECT_ROOT / src / "meta.json"
+    if not meta.is_file():
+        return None
+    sub = (json.loads(meta.read_text(encoding="utf-8")).get("config") or {}).get("weights_subpath") or "weights/yolo11n.pt"
+    return Path(sub).name
 
 
 def scene_t0(repo: SqliteRepository, run_id: str, fps: float) -> float | None:
@@ -107,6 +125,17 @@ def scene_t0(repo: SqliteRepository, run_id: str, fps: float) -> float | None:
 
 # ---------------------------------------------------------------------------------------------- events
 
+def ground_tracks(repo: SqliteRepository, run_id: str) -> dict | None:
+    """The run's floor-plane tracks (D-066), as stored with its incidents; None when the run has none."""
+    return repo.artifact(run_id, "ground_tracks")
+
+
+def global_ids(repo: SqliteRepository, run_id: str) -> dict[str, str]:
+    """Local track id -> floor-plane global id ("G3"); identity tentative. Empty when the run has no ground tracks."""
+    doc = ground_tracks(repo, run_id) or {}
+    return {m["track_id"]: g["gid"] for g in doc.get("global_tracks", []) for m in g.get("members", [])}
+
+
 def events(repo: SqliteRepository, run_id: str, t0: float) -> list[dict]:
     """One row per event: trigger facts, the last routing decision, the reasoning answer and the verdict."""
     rows = repo.con.execute(
@@ -123,12 +152,14 @@ def events(repo: SqliteRepository, run_id: str, t0: float) -> list[dict]:
         "(SELECT incident_id FROM incident_events i WHERE i.event_id=e.event_id LIMIT 1) "
         "FROM events e WHERE e.run_id=? ORDER BY e.t_start_unix, e.event_id", (run_id,)).fetchall()
     out = []
+    gids = global_ids(repo, run_id)
     for (eid, typ, status, cam, ts, te, det, reason, prio, zone, route, code, model, desc, verdict, objs,
          inc) in rows:
         out.append({"event_id": eid, "type": typ, "status": status, "camera": cam, "t_start": ts - t0,
                     "t_end": te - t0, "detected": det - t0, "reason": reason, "priority": prio, "zone": zone,
                     "route": route, "reason_code": code, "model": model, "description": desc, "verdict": verdict,
-                    "tracks": (objs or "").split(), "incident_id": inc})
+                    "tracks": (objs or "").split(), "incident_id": inc,
+                    "global_ids": sorted({gids[t] for t in (objs or "").split() if t in gids}, key=lambda g: int(g[1:]))})
     return out
 
 
@@ -145,23 +176,27 @@ def incidents(repo: SqliteRepository, run_id: str, t0: float) -> list[dict]:
     out = []
     for inc in repo.incidents(run_id):
         members = sorted((by_id[e] for e in inc.event_ids if e in by_id), key=lambda e: (e["t_start"], e["camera"]))
+        gids = sorted({g for e in members for g in e["global_ids"]}, key=lambda g: int(g[1:]))
         out.append({"incident_id": inc.message_id, "identity_status": inc.identity_status.value,
                     "same_object": inc.same_object, "cameras": inc.camera_ids, "rationale": inc.rationale,
-                    "events": members})
+                    "events": members, "global_ids": gids})
     return out
 
 
 # ------------------------------------------------------------------------------------------- overlays
 
 def overlays(repo: SqliteRepository, run_id: str) -> dict[str, dict[int, list]]:
-    """Per camera, per frame index: [track number, label, x1, y1, x2, y2, state] in working-resolution pixels."""
+    """Per camera, per frame index: [track number, label, x1, y1, x2, y2, state, global id or None] in
+    working-resolution pixels. The global id is the floor-plane track (D-066), identity tentative."""
     out: dict[str, dict[int, list]] = defaultdict(lambda: defaultdict(list))
+    gids = global_ids(repo, run_id)
     for tid, label, fi, x1, y1, x2, y2, state in repo.con.execute(
             "SELECT o.track_id, t.label, o.frame_index, o.x1, o.y1, o.x2, o.y2, o.state FROM track_observations o "
             "JOIN tracks t ON t.run_id=o.run_id AND t.track_id=o.track_id WHERE o.run_id=? ORDER BY o.frame_index",
             (run_id,)):
         cam, num = tid.rsplit(":", 1)
-        out[cam][int(fi)].append([int(num), label, round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1), state])
+        out[cam][int(fi)].append([int(num), label, round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1), state,
+                                  gids.get(tid)])
     return {c: dict(v) for c, v in out.items()}
 
 

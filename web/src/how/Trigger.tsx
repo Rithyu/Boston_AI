@@ -11,10 +11,10 @@ import { Chip, ErrorPanel, Loading } from "../components/ui";
 import { FrameBoxes } from "./FrameBoxes";
 
 const RULES: { key: string; type: string[]; what: string; color: string; shape: string }[] = [
-  { key: "appearance", type: ["object_appearance"], what: "a new track has been matched for long enough to be real, and was not there at the start", color: "#34d399", shape: "M0,-8 L8,7 L-8,7 Z" },
-  { key: "disappearance", type: ["object_disappearance"], what: "a confirmed track has gone unmatched for long enough that it is gone, not just hidden for a moment", color: "#ff4d6d", shape: "M0,8 L8,-7 L-8,-7 Z" },
-  { key: "zone", type: ["zone_entry", "zone_exit"], what: "a track's bottom-centre (where it stands) crosses into or out of a marked zone and stays across for a few frames", color: "#22d3ee", shape: "M-7,-7 H7 V7 H-7 Z" },
-  { key: "stationary", type: ["stationary_object"], what: "a track stays within a small, size-relative distance of one spot for long enough", color: "#ffb547", shape: "M0,-8 L8,0 L0,8 L-8,0 Z" },
+  { key: "appearance", type: ["object_appearance"], what: "a new track has been matched for long enough to be real, and was not there at the start", color: "var(--verified)", shape: "M0,-8 L8,7 L-8,7 Z" },
+  { key: "disappearance", type: ["object_disappearance"], what: "a confirmed track has gone unmatched for long enough that it is gone, not just hidden for a moment", color: "var(--alert)", shape: "M0,8 L8,-7 L-8,-7 Z" },
+  { key: "zone", type: ["zone_entry", "zone_exit"], what: "a track's bottom-centre (where it stands) crosses into or out of a marked zone and stays across for a few frames", color: "var(--series-1)", shape: "M-7,-7 H7 V7 H-7 Z" },
+  { key: "stationary", type: ["stationary_object"], what: "a track stays within a small, size-relative distance of one spot for long enough", color: "var(--tentative)", shape: "M0,-8 L8,0 L0,8 L-8,0 Z" },
 ];
 const ruleOf = (t: string) => RULES.find((r) => r.type.includes(t));
 
@@ -37,9 +37,9 @@ function Lanes({ tracks, events, span }: { tracks: HowTrigger["tracks"]; events:
       <text className="title" x={W - m.r} y={H - 10} textAnchor="end">scene s</text>
       {tracks.map((t, i) => (
         <g key={t.track_id}>
-          <text x={m.l - 10} y={m.t + i * row + 16} textAnchor="end" style={{ fill: "#a3aec6", fontSize: 12, fontFamily: "var(--mono)" }}>
+          <text x={m.l - 10} y={m.t + i * row + 16} textAnchor="end" style={{ fill: "var(--muted)", fontSize: 12, fontFamily: "var(--mono)" }}>
             #{t.track_id.split(":")[1]} {t.label}</text>
-          <rect x={x(t.t_first)} y={m.t + i * row + 6} width={Math.max(3, x(t.t_last) - x(t.t_first))} height={row - 12} rx={5} fill="#2a3246" />
+          <rect x={x(t.t_first)} y={m.t + i * row + 6} width={Math.max(3, x(t.t_last) - x(t.t_first))} height={row - 12} rx={5} fill="var(--surface-3)" />
         </g>
       ))}
       {events.map((e) => {
@@ -48,7 +48,7 @@ function Lanes({ tracks, events, span }: { tracks: HowTrigger["tracks"]; events:
         if (!r || i === undefined) return null;
         return (
           <Link key={e.event_id} to={`/events/${e.event_id}`} aria-label={`${typeName(e.type)} at ${e.detected.toFixed(1)} s`}>
-            <path d={r.shape} transform={`translate(${x(e.detected)},${m.t + i * row + row / 2})`} fill={r.color} stroke="#10131c" strokeWidth={1.5}>
+            <path d={r.shape} transform={`translate(${x(e.detected)},${m.t + i * row + row / 2})`} fill={r.color} stroke="var(--surface)" strokeWidth={1.5}>
               <title>{`${typeName(e.type)} · fired at ${e.detected.toFixed(1)} s · spans ${e.t_start.toFixed(1)}–${e.t_end.toFixed(1)} s`}</title>
             </path>
           </Link>);
@@ -78,11 +78,11 @@ export default function Trigger() {
   const counts = RULES.map((r) => evs.filter((e) => r.type.includes(e.type)).length);
 
   return (
-    <div className="grid" style={{ gap: 18 }}>
+    <div className="grid gap-4">
       <div className="grid g2" data-reveal>
         {RULES.map((r, i) => (
           <div key={r.key} className="card tight">
-            <div className="headline" style={{ marginBottom: 6 }}>
+            <div className="headline mb-2">
               <h3 style={{ margin: 0, display: "flex", gap: 10, alignItems: "center" }}>
                 <svg width="20" height="20" viewBox="-10 -10 20 20" aria-hidden><path d={r.shape} fill={r.color} /></svg>{r.key}</h3>
               <span className="chips"><Chip kind="mono">{counts[i]} on {cam(c)}</Chip></span>
@@ -94,7 +94,7 @@ export default function Trigger() {
 
       <div className="card" data-reveal>
         <div className="headline">
-          <h2 style={{ margin: 0 }}>Every track on {cam(c)}, and what fired on it</h2>
+          <h2 className="m-0">Every track on {cam(c)}, and what fired on it</h2>
           <div className="viewtoggle" role="group" aria-label="Camera">
             {cams.map((x) => <button key={x} aria-pressed={x === c} onClick={() => setCamera(x)}>{cam(x).toUpperCase()}</button>)}
           </div>
@@ -110,23 +110,23 @@ export default function Trigger() {
           <h2>The zone on {cam(c)}</h2>
           <FrameBoxes camera={c} frame={zoneFrame} have={run.frames[c]} size={run.src_size}
                       tag={zoneEvent ? `${zoneEvent.t_start.toFixed(1)} s · track ${zoneEvent.tracks[0]}` : cam(c)}>
-            {zones.map((z) => <polygon key={z.zone_id} points={z.polygon.map((p) => p.join(",")).join(" ")} fill="rgba(34,211,238,.12)"
-                                       stroke="#22d3ee" strokeWidth={4} strokeDasharray="14 8" />)}
+            {zones.map((z) => <polygon key={z.zone_id} points={z.polygon.map((p) => p.join(",")).join(" ")} fill="var(--video-person)" fillOpacity={0.14}
+                                       stroke="var(--video-person)" strokeWidth={4} strokeDasharray="14 8" />)}
             {path?.points.map(([ts, px, py, inside], i) => (
-              <circle key={i} cx={px} cy={py} r={ts <= (zoneEvent?.t_end ?? 0) ? 12 : 7} fill={inside ? "#22d3ee" : "#a3aec6"} stroke="#10131c" strokeWidth={2}
+              <circle key={i} cx={px} cy={py} r={ts <= (zoneEvent?.t_end ?? 0) ? 12 : 7} fill={inside ? "var(--video-person)" : "var(--video-other)"} stroke="var(--frame-bg)" strokeWidth={2}
                       opacity={ts <= (zoneEvent?.t_end ?? 0) ? 0.95 : 0.35} />))}
           </FrameBoxes>
         </div>
         <div className="card">
           <h2>Inside or outside</h2>
-          {zones.map((z) => <p key={z.zone_id} style={{ marginTop: 0 }}><b>{z.zone_id}</b>{z.name ? ` · ${z.name}` : ""}</p>)}
-          <p className="muted">Each dot is where the track stood in one frame: the bottom-centre of its box. <span style={{ color: "#22d3ee" }}>Cyan</span> is
+          {zones.map((z) => <p className="mt-0" key={z.zone_id}><b>{z.zone_id}</b>{z.name ? ` · ${z.name}` : ""}</p>)}
+          <p className="muted">Each dot is where the track stood in one frame: the bottom-centre of its box. <span className="swatch" style={{ background: "var(--video-person)" }} aria-hidden /> Blue is
             inside the polygon, grey outside, by the same test the Trigger runs. A crossing counts after {String((d.config.zone as Record<string, unknown>)?.confirm_frames)} frames
             on the new side, and only for a track first seen on the other side.</p>
           {path && zoneEvent ? <>
             <div className="kv"><span>track</span><b>{zoneEvent.tracks[0]}</b></div>
             <div className="kv"><span>frames outside, then inside</span><b>{path.points.filter((p) => !p[3]).length} · {path.points.filter((p) => p[3]).length}</b></div>
-            <div className="kv"><span>candidate</span><b><Link className="glow" to={`/events/${zoneEvent.event_id}`}>{typeName(zoneEvent.type)} · {zoneEvent.t_start.toFixed(1)} s ▸</Link></b></div>
+            <div className="kv"><span>candidate</span><b><Link className="linkish" to={`/events/${zoneEvent.event_id}`}>{typeName(zoneEvent.type)} · {zoneEvent.t_start.toFixed(1)} s ▸</Link></b></div>
             <p className="muted">{zoneEvent.reason}</p>
           </> : <p className="muted">No zone entry was fired on this camera.</p>}
           <p className="source">Zone polygon: the clip set's scene (working-resolution pixels). Path: track_observations of this run.</p>

@@ -17,15 +17,15 @@ export default function Reason({ how }: { how: How }) {
   const choices = how.tour.events.filter((e) => verified.includes(e.event_id));
   if (setup.error) return <ErrorPanel error={setup.error} />;
   if (!setup.data || !run) return <Loading />;
-  if (!verified.length) return <Empty title="NO ANSWER">No event in this run reached a model and a Verifier.</Empty>;
+  if (!verified.length) return <Empty title="No answer">No event in this run reached a model and a Verifier.</Empty>;
   const s = setup.data, d = ev.data;
   const r = d?.reasoning.find((x) => !x.error) ?? d?.reasoning[0];
 
   return (
-    <div className="grid" style={{ gap: 18 }}>
+    <div className="grid gap-4">
       <div className="card" data-reveal>
         <div className="headline">
-          <h2 style={{ margin: 0 }}>{d ? `${typeName(d.event.type)} · ${cam(d.event.camera)} · ${d.event.t_start.toFixed(1)} s` : "Event"}</h2>
+          <h2 className="m-0">{d ? `${typeName(d.event.type)} · ${cam(d.event.camera)} · ${d.event.t_start.toFixed(1)} s` : "Event"}</h2>
           <label><span className="sr-only">Event</span>
             <select className="btn" value={id ?? ""} onChange={(e) => setPick(e.target.value)} style={{ fontFamily: "var(--mono)", maxWidth: 440 }}>
               {(choices.length ? choices : verified.map((v) => ({ event_id: v, t_start: NaN, camera: "", type: v }))).map((e) => (
@@ -45,7 +45,7 @@ export default function Reason({ how }: { how: How }) {
             </div>
             <div className="flow-step">
               <div className="step-k">2 · WHAT WAS ASKED</div>
-              <p className="muted" style={{ marginTop: 0 }}>System prompt ({s.json_mode ? "JSON mode" : s.json_mode === false ? "plain-text mode" : "mode not recorded"}):</p>
+              <p className="muted mt-0">System prompt ({s.json_mode ? "JSON mode" : s.json_mode === false ? "plain-text mode" : "mode not recorded"}):</p>
               {s.system_prompt ? <pre className="code" style={{ maxHeight: 180 }}>{s.system_prompt}</pre> : <NM text="mode not recorded" />}
               <p className="muted">Question for a {typeName(d.event.type)}:</p>
               <pre className="code" style={{ maxHeight: 120 }}>{s.questions[d.event.type] ?? "Describe what happens in these frames."}</pre>
@@ -55,14 +55,14 @@ export default function Reason({ how }: { how: How }) {
           <div className="steps-flow">
             <div className="flow-step">
               <div className="step-k">3 · THE REPLY, VERBATIM</div>
-              <div className="chips" style={{ marginBottom: 8 }}><Chip kind="mono">{r.backend}:{r.model}</Chip>
+              <div className="chips mb-2"><Chip kind="mono">{r.backend}:{r.model}</Chip>
                 <span className="mono">{r.model.startsWith("recorded:") ? "replayed wait" : "call"} <Val v={r.latency_ms === null ? null : r.latency_ms / 1000} unit="s" digits={1} /></span>
                 <Chip>{r.uncertainty.replace(/_/g, " ")}</Chip>{r.error && <Chip kind="bad">{r.error}</Chip>}</div>
               <pre className="code">{r.raw_text}</pre>
             </div>
             <div className="flow-step">
               <div className="step-k">4 · CLAIMS → 5 · VERIFIER</div>
-              <div className="chips" style={{ marginBottom: 10 }}>overall <Verdict v={r.verdict} /></div>
+              <div className="chips mb-3">overall <Verdict v={r.verdict} /></div>
               {r.claims.length === 0 ? <p className="muted">The reply had no structured claims, so there was nothing for the Verifier to check.</p>
                 : r.claims.map((c, i) => (
                   <div key={i} className={`claim ${c.verdict ?? ""}`}>

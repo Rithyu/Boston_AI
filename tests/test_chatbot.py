@@ -164,3 +164,12 @@ def test_parser_is_deterministic_and_reports_what_it_could_not_resolve():
     assert parse_question("what did worker_A do", VOCAB).unresolved[0][0] == "worker_A"
     assert parse_question("what happened after it", VOCAB).unresolved  # anchor names no event
     assert parse_question("what colour was the vest", VOCAB).visual
+
+
+def test_box_words_name_the_carton_class_only_when_the_run_has_it():
+    yoloe = VOCAB.model_copy(update={"labels": ["person", "stack of boxes", "forklift"]}) if hasattr(VOCAB, "model_copy") \
+        else Vocabulary(cameras=VOCAB.cameras, labels=["person", "stack of boxes", "forklift"], zones=VOCAB.zones,
+                        track_ids=VOCAB.track_ids, event_types=VOCAB.event_types, span_s=VOCAB.span_s)
+    for q in ("where were the boxes?", "any cartons on camera 3", "stacks of boxes on camera 0"):
+        assert parse_question(q, yoloe).object_label == "stack of boxes", q
+    assert parse_question("where were the boxes?", VOCAB).object_label == "box"  # a yolo11n run: no such label

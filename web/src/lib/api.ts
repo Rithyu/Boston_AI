@@ -33,6 +33,7 @@ export interface Run {
   src_size: [number, number];
   frames: Record<string, number>;
   counts: { events: number; sent: number; verdicts: number; incidents: number };
+  detector: string | null;   // weights file the run's tracks came from (D-065); null when nothing records it
 }
 
 /** PLAY (D-064): only an app started by `main.py demo` can start runs. */
@@ -59,6 +60,7 @@ export interface EventRow {
   verdict: "supported" | "unsupported" | "uncertain" | null;
   tracks: string[];
   incident_id: string | null;
+  global_ids?: string[];     // floor-plane global track ids of this event's tracks (D-066), TENTATIVE
 }
 
 export interface Evidence { evidence_id: string; camera_id: string; frame_index: number | null; t_s: Num; kind: string }
@@ -89,9 +91,11 @@ export interface EventDetail {
 export interface Incident {
   incident_id: string; identity_status: string; same_object: boolean; cameras: string[]; rationale: string;
   events: EventRow[];
+  global_ids?: string[];
 }
 
-export type Box = [number, string, number, number, number, number, string];
+/** [frame, label, x1, y1, x2, y2, track_id, global id or null (D-066)] */
+export type Box = [number, string, number, number, number, number, string, (string | null)?];
 export type Overlays = Record<string, Record<string, Box[]>>;
 
 export interface MapData {
@@ -101,6 +105,12 @@ export interface MapData {
   links: { incident_id: string; path: [number, number][]; rationale: string }[];
   source: string;
   every_n_frames: number;
+  global_tracks: GlobalTrack[] | null;  // null: the run stored no floor-plane tracks
+  ground_summary: Record<string, number> | null;
+}
+
+export interface GlobalTrack {
+  gid: string; label: string; cameras: string[]; identity_status: string; path: [number, number, number][];
 }
 
 export interface AgentStatus {

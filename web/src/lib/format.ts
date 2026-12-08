@@ -21,7 +21,7 @@ export function outcome(e: { verdict: string | null; route: string | null }): st
 }
 
 export const VERDICT_COLOR: Record<string, string> = {
-  supported: "#34d399", unsupported: "#ff4d6d", uncertain: "#ffb547",
-  "sent, no verdict": "#a78bfa", "not sent to a model": "#5b6478",
+  supported: "var(--verified)", unsupported: "var(--alert)", uncertain: "var(--tentative)",
+  "sent, no verdict": "var(--series-4)", "not sent to a model": "var(--line-strong)",
 };
-export const DEVICE_COLOR: Record<string, string> = { cpu: "#22d3ee", mps: "#a78bfa" };
+export const DEVICE_COLOR: Record<string, string> = { cpu: "var(--series-1)", mps: "var(--series-4)" };

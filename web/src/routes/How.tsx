@@ -19,25 +19,25 @@ import Across from "../how/Across";
 import Edge from "../how/Edge";
 
 const CHAPTERS = [
-  { n: 1, slug: "why", short: "WHY", title: "Why this design", lede:
+  { n: 1, slug: "why", short: "Why", title: "Why this design", lede:
     "Cameras make frames faster than a vision-language model can read them. Sending every frame means the answers fall further behind every second. Try your own numbers: the results are calculated, the defaults are measured." },
-  { n: 2, slug: "loops", short: "TWO LOOPS", title: "The two loops", lede:
+  { n: 2, slug: "loops", short: "Two loops", title: "The two loops", lede:
     "A fast loop sees every frame and only applies cheap rules; a slow loop asks a model about the few events the router picks. They talk through bounded queues, so the slow side can never stall the cameras. This is the recorded bus log of the run, replayed." },
-  { n: 3, slug: "perception", short: "PERCEPTION", title: "Perception", lede:
+  { n: 3, slug: "perception", short: "Perception", title: "Perception", lede:
     "Every frame goes through the detector, which draws boxes and says how sure it is; the tracker joins boxes across frames into tracks with ids. What comes out is a SceneState: every track on one camera at one instant." },
-  { n: 4, slug: "trigger", short: "TRIGGER", title: "Trigger", lede:
+  { n: 4, slug: "trigger", short: "Trigger", title: "Trigger", lede:
     "Four cheap rules watch the tracks of each camera and fire an event candidate when something changes: a track appears, disappears, crosses into a zone, or stays still. No model is involved." },
-  { n: 5, slug: "triage", short: "TRIAGE", title: "Triage", lede:
+  { n: 5, slug: "triage", short: "Triage", title: "Triage", lede:
     "Candidates arrive faster than the model answers, so the Router decides which ones earn a call and records a reason for every one it skips. Every candidate is stored and scored either way." },
-  { n: 6, slug: "reason", short: "REASONER", title: "Reasoner and Verifier", lede:
+  { n: 6, slug: "reason", short: "Reasoner", title: "Reasoner and Verifier", lede:
     "For an event the Router sends, the Reasoner shows a few frames to a vision-language model and keeps its reply word for word. The Verifier then checks each claim in the reply against the recorded tracks, without asking any model." },
-  { n: 7, slug: "memory", short: "MEMORY", title: "Memory and Chat", lede:
+  { n: 7, slug: "memory", short: "Memory", title: "Memory and Chat", lede:
     "Memory writes every message to one SQLite database. The chat turns a question into filters and SQL, and answers only from the rows that come back. When no row matches, it says so." },
-  { n: 8, slug: "across", short: "ACROSS", title: "Across cameras", lede:
+  { n: 8, slug: "across", short: "Across", title: "Across cameras", lede:
     "Each camera tracks on its own, so one person gets a new id in every view. The correlator links a departure on one camera to an arrival on another when the walk between them is plausible. The link always stays tentative." },
-  { n: 9, slug: "edge", short: "EDGE / CLOUD", title: "Edge vs cloud", lede:
+  { n: 9, slug: "edge", short: "Edge / cloud", title: "Edge vs cloud", lede:
     "The model can run next to the cameras or in the cloud. On one machine, the detector and the model compete for the same hardware. These are the measured readings on this machine, and what was not measured." },
-  { n: 10, slug: "follow", short: "FOLLOW", title: "Follow one event", lede:
+  { n: 10, slug: "follow", short: "Follow", title: "Follow one event", lede:
     "One event from the run, hop by hop: the frame, the rule that fired, the routing decision, the model's answer and the Verifier's check, with the measured time between hops and the stored message behind each one." },
 ];
 
@@ -51,17 +51,17 @@ export default function HowScreen() {
   useReveal(ref, `${ch.slug}-${!!how.data}`);
 
   if (chapter && !CHAPTERS.some((c) => c.slug === chapter))
-    return <Empty title="CHAPTER NOT FOUND">There is no chapter "{chapter}". <Link className="glow" to="/how">Start at chapter 1 ▸</Link></Empty>;
+    return <Empty title="Chapter not found">There is no chapter "{chapter}". <Link className="linkish" to="/how">Start at chapter 1</Link></Empty>;
 
   return (
     <div ref={ref}>
-      <Hero stage={`STAGE 6 · HOW IT WORKS · CHAPTER ${ch.n}`} glow={`${String(ch.n).padStart(2, "0")}`} title={ch.title}>{ch.lede}</Hero>
+      <Hero eyebrow={`How it works · Chapter ${ch.n} of ${CHAPTERS.length}`} title={ch.title}>{ch.lede}</Hero>
       <nav className="tabs chapters" aria-label="Chapters">
         {CHAPTERS.map((c) => (
           <Link key={c.slug} to={`/how/${c.slug}`} role="tab" aria-selected={c.slug === ch.slug} className={c.slug === ch.slug ? "on" : ""}>
             {String(c.n).padStart(2, "0")} {c.short}</Link>))}
       </nav>
-      {how.error ? <ErrorPanel error={how.error} /> : !how.data ? <Loading what="LOADING THE RECORDED RUN" /> : <>
+      {how.error ? <ErrorPanel error={how.error} /> : !how.data ? <Loading what="Loading the recorded run" /> : <>
         {ch.slug === "why" && <Why how={how.data} />}
         {ch.slug === "loops" && <Loops how={how.data} />}
         {ch.slug === "triage" && <Triage how={how.data} />}
@@ -73,9 +73,9 @@ export default function HowScreen() {
         {ch.slug === "edge" && <Edge />}
         {ch.slug === "follow" && <Follow how={how.data} />}
       </>}
-      <nav className="headline" style={{ marginTop: 22 }} aria-label="Next and previous chapter">
-        {prev ? <Link className="btn" to={`/how/${prev.slug}`}>◀ {String(prev.n).padStart(2, "0")} {prev.title}</Link> : <span />}
-        {next ? <Link className="btn-arcade" to={`/how/${next.slug}`}>{String(next.n).padStart(2, "0")} {next.title.toUpperCase()} ▶</Link> : <span />}
+      <nav className="headline section" aria-label="Next and previous chapter">
+        {prev ? <Link className="btn" to={`/how/${prev.slug}`}>← {String(prev.n).padStart(2, "0")} {prev.title}</Link> : <span />}
+        {next ? <Link className="btn primary" to={`/how/${next.slug}`}>Next: {String(next.n).padStart(2, "0")} {next.title} →</Link> : <span />}
       </nav>
     </div>
   );

@@ -42,6 +42,26 @@ def coco_labels() -> list[str]:
     return [names[k] for k in sorted(names)]
 
 
+def weights_labels(weights: Path) -> list[str]:
+    """Every class name a weights file can output, in class-id order (D-065).
+
+    The Verifier needs the vocabulary of the detector that produced the recorded tracks, not of today's default:
+    a run recorded with yolo11n.pt is checked against COCO, one recorded with the YOLOE weights against the baked
+    vocabulary. Reads the names stored in the weights; for yolo11n.pt (COCO-trained, test_verifier checks the
+    equality) the package's coco.yaml stands in when the file is not on this machine. Nothing is downloaded."""
+    weights = Path(weights)
+    if weights.is_file():
+        os.environ.setdefault("YOLO_AUTOINSTALL", "false")
+        os.environ.setdefault("YOLO_OFFLINE", "1")
+        from ultralytics import YOLO
+
+        names = YOLO(str(weights), task="detect").names
+        return [names[k] for k in sorted(names)]
+    if weights.name == "yolo11n.pt":
+        return coco_labels()
+    raise FileNotFoundError(f"weights not found at {weights}; their class names cannot be read")
+
+
 class RawDetection(BaseModel):
     """Detector output before Perception wraps it in an ObjectDetection message."""
 
@@ -118,10 +138,11 @@ class YoloDetector(Detector):
         os.environ.setdefault("YOLO_OFFLINE", "1")
         weights = Path(weights)
         if not weights.is_file():
-            raise FileNotFoundError(
-                f"YOLO weights not found at {weights}. Download once with: "
-                f"python -c \"from ultralytics import YOLO; YOLO('{weights.name}')\" (run in {weights.parent})"
-            )
+            how = ("bake them once with data/scripts/bake_yoloe.py, or copy the file from the machine that baked it"
+                   if weights.name.startswith("yoloe") else
+                   f"download once with: python -c \"from ultralytics import YOLO; YOLO('{weights.name}')\" "
+                   f"(run in {weights.parent})")
+            raise FileNotFoundError(f"YOLO weights not found at {weights}: {how}")
         import torch
         from ultralytics import YOLO
 

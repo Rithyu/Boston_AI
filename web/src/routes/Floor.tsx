@@ -39,7 +39,7 @@ export default function Floor() {
     if (running && head >= 0) setSeek({ frame: head, follow: [], id: Date.now() });
   }, [running, head]);
 
-  if (!run) return <Empty title="NO RUN">No run is stored in this database. Build one with <span className="mono">main.py precompute</span>.</Empty>;
+  if (!run) return <Empty title="No run">No run is stored in this database. Build one with <span className="mono">main.py precompute</span>.</Empty>;
   const now = frame / fps;
   const all = events.data ?? [];
   const shown = all
@@ -51,16 +51,16 @@ export default function Floor() {
 
   return (
     <div ref={ref}>
-      <Hero stage="STAGE 1 · FLOOR" glow="Watch" title="the run"
+      <Hero title="Floor"
             actions={<div className="viewtoggle" role="group" aria-label="View">
-              <button aria-pressed={view === "cameras"} onClick={() => setView("cameras")}>CAMERAS</button>
-              <button aria-pressed={view === "map"} onClick={() => setView("map")}>MAP</button>
+              <button aria-pressed={view === "cameras"} onClick={() => setView("cameras")}>Cameras</button>
+              <button aria-pressed={view === "map"} onClick={() => setView("map")}>Map</button>
             </div>}
             aside={<div className="statstrip">
-              <Stat k="events" v={run.counts.events} />
-              <Stat k="sent to a model" v={run.counts.sent} />
-              <Stat k="verdicts" v={run.counts.verdicts} />
-              <Stat k="incidents" v={run.counts.incidents} accent />
+              <Stat k="Events" v={run.counts.events} />
+              <Stat k="Sent to a model" v={run.counts.sent} />
+              <Stat k="Verdicts" v={run.counts.verdicts} />
+              <Stat k="Incidents" v={run.counts.incidents} accent />
             </div>}>
         {heroText(run, running)}
       </Hero>
@@ -69,7 +69,7 @@ export default function Floor() {
         <div className="card" data-reveal>
           <div style={{ display: view === "cameras" ? "block" : "none" }}>
             {overlays.error ? <ErrorPanel error={overlays.error} what="the track boxes could not be loaded" />
-              : !overlays.data ? <Loading what="LOADING FRAMES" />
+              : !overlays.data ? <Loading what="Loading frames" />
               : <Player cams={run.cameras} frames={run.frames} overlays={overlays.data} fps={fps} srcSize={run.src_size}
                         seek={seek} onFrame={setFrame} />}
           </div>
@@ -78,9 +78,9 @@ export default function Floor() {
 
         <aside className="card" data-reveal aria-label="Alerts up to the playhead">
           <div className="headline">
-            <h2 style={{ margin: 0 }}>Alerts · t ≤ {now.toFixed(1)} s</h2>
+            <h2 className="m-0">Alerts · t ≤ {now.toFixed(1)} s</h2>
           </div>
-          <div className="tabs" role="tablist" aria-label="Filter alerts" style={{ marginBottom: 14 }}>
+          <div className="tabs mb-4" role="tablist" aria-label="Filter alerts">
             {(["all", "sent", "incidents"] as Filter[]).map((f) => (
               <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
                 {f === "all" ? "ALL" : f === "sent" ? "SENT TO MODEL" : "IN INCIDENTS"}</button>
@@ -88,7 +88,7 @@ export default function Floor() {
           </div>
           {events.error ? <ErrorPanel error={events.error} what="the events could not be loaded" />
             : !events.data ? <Loading />
-            : shown.length === 0 ? <Empty title="NO ALERT YET">Nothing of this kind before {now.toFixed(1)} s.{running ? " The run is still going." : " Press play."}</Empty>
+            : shown.length === 0 ? <Empty title="No alert yet">Nothing of this kind before {now.toFixed(1)} s.{running ? " The run is still going." : " Press play."}</Empty>
             : <div className="rail">
               {shown.map((e) => (
                 <div key={e.event_id} className={`row p${e.priority}`} style={{ borderLeftColor: VERDICT_COLOR[outcome(e)] }}>
@@ -101,7 +101,7 @@ export default function Floor() {
                       {e.incident_id && <Tentative />}
                     </div>
                     <div className="chips meta">
-                      <button className="btn" style={{ minHeight: 36, padding: "6px 12px", fontSize: 14 }} onClick={() => jump(e)}
+                      <button className="btn sm" onClick={() => jump(e)}
                               aria-label={`Seek to ${e.t_start.toFixed(1)} s and follow ${e.tracks.join(", ")}`}>▶ seek</button>
                       <Link className="go" to={`/events/${e.event_id}`}>details ▸</Link>
                     </div>
@@ -121,11 +121,11 @@ function FloorMap({ now, onTime }: { now: number; onTime: (t: number) => void })
   const map = useApi<MapData>(api("/map"));
   const span = run ? Math.max(...Object.values(run.frames), 1) / run.fps : 60;
   if (map.error) return <ErrorPanel error={map.error} what="the site map could not be drawn" />;
-  if (!map.data) return <Loading what="LOADING MAP" />;
+  if (!map.data) return <Loading what="Loading map" />;
   return (
     <div>
-      <Legend items={[{ label: "person (ground point)", color: "#22d3ee" }, { label: "other class", color: "#a78bfa" },
-                      { label: "incident link · TENTATIVE", color: "#ffb547", dashed: true }]} />
+      <Legend items={[{ label: "person (ground point)", color: "var(--series-1)" }, { label: "other class", color: "var(--series-4)" },
+                      { label: "incident link · TENTATIVE", color: "var(--tentative)", dashed: true }]} />
       <SiteMap data={map.data} now={now} />
       <div className="player"><div className="bar">
         <input type="range" min={0} max={span} step={0.2} value={now} aria-label="Map time"

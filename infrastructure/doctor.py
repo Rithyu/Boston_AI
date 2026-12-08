@@ -26,7 +26,10 @@ from pathlib import Path
 from config import PROJECT_ROOT, Settings
 
 # yolo11n.pt as downloaded with the owner's approval (Ultralytics assets v8.3.0), recorded in docs/PROGRESS.md.
-KNOWN_WEIGHTS_SHA256 = {"yolo11n.pt": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"}
+# yoloe-11s-wh026.pt: yoloe-11s-seg.pt (Ultralytics assets v8.4.0) with config/detector_classes.yaml baked in by
+# data/scripts/bake_yoloe.py on 2026-12-08 (D-065). Another bake gives another hash: copy the file instead.
+KNOWN_WEIGHTS_SHA256 = {"yolo11n.pt": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+                        "yoloe-11s-wh026.pt": "678b737f15cd6dd136b5887d7458b0ca27a8502314f90770cb2b282a0f5177ea"}
 CORE_IMPORTS = ("cv2", "numpy", "pydantic", "pydantic_settings", "httpx", "starlette", "uvicorn", "ultralytics", "yaml")
 WEB_DIST = PROJECT_ROOT / "web" / "dist"
 

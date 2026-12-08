@@ -15,7 +15,7 @@ import Scoreboard from "./routes/Scoreboard";
 import HowScreen from "./routes/How";
 
 function NotFound() {
-  return <Empty title="STAGE NOT FOUND">There is no screen at this address. <Link className="glow" to="/">Back to the floor ▸</Link></Empty>;
+  return <Empty title="Page not found">There is no screen at this address. <Link className="linkish" to="/">Back to the floor</Link></Empty>;
 }
 
 const router = createBrowserRouter([

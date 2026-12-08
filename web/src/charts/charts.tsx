@@ -68,23 +68,23 @@ export function Bars({ categories, series, height = 300, yLabel, unit = "", whis
             {series.map((s, si) => {
               const v = s.values[ci], x = x0 + si * bw, wv = whiskers?.[si]?.[ci];
               if (v === null || v === undefined)
-                return <text key={s.name} x={x + bw / 2} y={m.t + ih - 6} textAnchor="middle" style={{ fontStyle: "italic", fill: "#9aa3b8", fontSize: 11 }}>n/m</text>;
+                return <text key={s.name} x={x + bw / 2} y={m.t + ih - 6} textAnchor="middle" style={{ fontStyle: "italic", fill: "var(--nm)", fontSize: 11 }}>n/m</text>;
               return (
                 <g key={s.name}>
                   <rect x={x + 2} y={y(v)} width={bw - 4} height={Math.max(0, m.t + ih - y(v))} rx={6} fill={s.color} />
                   {wv !== null && wv !== undefined && wv > v && <>
-                    <line x1={x + bw / 2} x2={x + bw / 2} y1={y(v)} y2={y(wv)} stroke="#a3aec6" strokeWidth={1.5} />
-                    <line x1={x + bw / 2 - 7} x2={x + bw / 2 + 7} y1={y(wv)} y2={y(wv)} stroke="#a3aec6" strokeWidth={1.5} />
+                    <line x1={x + bw / 2} x2={x + bw / 2} y1={y(v)} y2={y(wv)} stroke="var(--muted)" strokeWidth={1.5} />
+                    <line x1={x + bw / 2 - 7} x2={x + bw / 2 + 7} y1={y(wv)} y2={y(wv)} stroke="var(--muted)" strokeWidth={1.5} />
                   </>}
                   <text className="label" x={x + bw / 2} y={y(wv && wv > v ? wv : v) - 7} textAnchor="middle">{fmtTick(v)}{unit}</text>
                 </g>
               );
             })}
-            <text x={m.l + ci * band + band / 2} y={height - 18} textAnchor="middle" style={{ fill: "#e8ecf5" }}>{c}</text>
+            <text x={m.l + ci * band + band / 2} y={height - 18} textAnchor="middle" style={{ fill: "var(--text)" }}>{c}</text>
           </g>
         );
       })}
-      <line x1={m.l} x2={W - m.r} y1={m.t + ih} y2={m.t + ih} stroke="#3a4258" />
+      <line x1={m.l} x2={W - m.r} y1={m.t + ih} y2={m.t + ih} stroke="var(--line-strong)" />
     </svg></div>
   );
 }
@@ -110,9 +110,9 @@ export function HBars({ items, log = false, unit = "", height }: {
         const yy = m.t + i * row;
         return (
           <g key={it.label + i}>
-            <text x={m.l - 12} y={yy + row / 2 + 4} textAnchor="end" style={{ fill: "#e8ecf5", fontSize: 13 }}>{it.label}</text>
-            {it.value === null ? <text x={m.l + 6} y={yy + row / 2 + 4} style={{ fontStyle: "italic", fill: "#9aa3b8" }}>not measured</text> : <>
-              <rect x={m.l} y={yy + 7} width={Math.max(3, x(it.value) - m.l)} height={row - 14} rx={6} fill={it.color ?? "#22d3ee"} />
+            <text x={m.l - 12} y={yy + row / 2 + 4} textAnchor="end" style={{ fill: "var(--text)", fontSize: 13 }}>{it.label}</text>
+            {it.value === null ? <text x={m.l + 6} y={yy + row / 2 + 4} style={{ fontStyle: "italic", fill: "var(--nm)" }}>not measured</text> : <>
+              <rect x={m.l} y={yy + 7} width={Math.max(3, x(it.value) - m.l)} height={row - 14} rx={6} fill={it.color ?? "var(--series-1)"} />
               <text className="label" x={x(it.value) + 8} y={yy + row / 2 + 4}>{fmtTick(it.value)}{unit}{it.note ? ` ${it.note}` : ""}</text>
             </>}
           </g>
@@ -144,8 +144,8 @@ export function Swimlane<E extends { event_id: string; camera: string; type: str
         {ticks.map((t) => <text key={t} x={x(t)} y={h - 14} textAnchor="middle">{t}s</text>)}
         {lanes.map((ln, i) => (
           <g key={ln}>
-            <rect x={m.l} y={m.t + i * lane + 6} width={iw} height={lane - 12} rx={10} fill="#121624" />
-            <text x={m.l - 12} y={m.t + i * lane + lane / 2 + 4} textAnchor="end" style={{ fill: "#e8ecf5", fontFamily: "JetBrains Mono" }}>{ln.replace("Camera_", "cam ")}</text>
+            <rect x={m.l} y={m.t + i * lane + 6} width={iw} height={lane - 12} rx={10} fill="var(--surface-2)" />
+            <text x={m.l - 12} y={m.t + i * lane + lane / 2 + 4} textAnchor="end" style={{ fill: "var(--text)", fontFamily: "var(--mono)" }}>{ln.replace("Camera_", "cam ")}</text>
           </g>
         ))}
         {events.map((e) => {
@@ -191,7 +191,7 @@ export function BoxPlot({ groups, height = 320, yLabel, unit = "" }: {
       {yLabel && <text className="title" x={m.l} y={12}>{yLabel}</text>}
       {groups.map((g, i) => {
         const s = [...g.values].sort((a, b) => a - b), cx = m.l + band * i + band / 2, bw = Math.min(70, band * 0.42);
-        if (!s.length) return <text key={g.label} x={cx} y={m.t + ih - 8} textAnchor="middle" style={{ fontStyle: "italic", fill: "#9aa3b8" }}>not measured</text>;
+        if (!s.length) return <text key={g.label} x={cx} y={m.t + ih - 8} textAnchor="middle" style={{ fontStyle: "italic", fill: "var(--nm)" }}>not measured</text>;
         const q1 = quantile(s, 0.25), q2 = quantile(s, 0.5), q3 = quantile(s, 0.75);
         return (
           <g key={g.label}>
@@ -202,7 +202,7 @@ export function BoxPlot({ groups, height = 320, yLabel, unit = "" }: {
             <text className="label" x={cx} y={y(s[s.length - 1]) - 8} textAnchor="middle">p50 {fmtTick(q2)}{unit}</text>
             {(() => { const [a, ...rest] = g.label.split(" · "); const first = rest.length > 1 ? `${a} · ${rest[0]}` : a, second = rest.length > 1 ? rest.slice(1).join(" · ") : rest.join(" · ");
               return <>
-                <text x={cx} y={height - 46} textAnchor="middle" style={{ fill: "#e8ecf5" }}>{first}</text>
+                <text x={cx} y={height - 46} textAnchor="middle" style={{ fill: "var(--text)" }}>{first}</text>
                 {second && <text x={cx} y={height - 28} textAnchor="middle" style={{ fontFamily: "JetBrains Mono", fontSize: 11 }}>{second}</text>}
               </>; })()}
             <text x={cx} y={height - 10} textAnchor="middle">n = {s.length}</text>
@@ -270,21 +270,21 @@ export function SiteMap({ data, now, children }: {
   const X = (v: number) => ox + (v - bb.x0) * s, Y = (v: number) => H - (oy + (v - bb.y0) * s); // y up
   return (
     <div ref={box}><svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="site map: cameras, ground tracks, tentative incident links">
-      <polygon points={data.region.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="rgba(34,211,238,.05)" stroke="#3a4257" strokeDasharray="4 6" />
+      <polygon points={data.region.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="var(--accent)" fillOpacity={0.05} stroke="var(--line-strong)" strokeDasharray="4 6" />
       {data.points.filter((p) => now === undefined || p.t_s <= now).map((p, i) => {
         const fresh = now !== undefined && now - p.t_s <= 3;
-        return <circle key={i} cx={X(p.x)} cy={Y(p.y)} r={fresh ? 5 : 2.6} fill={p.label === "person" ? "#22d3ee" : "#a78bfa"} opacity={fresh ? 0.95 : 0.3} />;
+        return <circle key={i} cx={X(p.x)} cy={Y(p.y)} r={fresh ? 5 : 2.6} fill={p.label === "person" ? "var(--series-1)" : "var(--series-4)"} opacity={fresh ? 0.95 : 0.3} />;
       })}
       {data.links.map((l) => (
-        <polyline key={l.incident_id} points={l.path.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="none" stroke="#ffb547" strokeWidth={2.5} strokeDasharray="7 6" />
+        <polyline key={l.incident_id} points={l.path.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="none" stroke="var(--tentative)" strokeWidth={2.5} strokeDasharray="7 6" />
       ))}
       {data.cameras.map((c) => {
         const h = (c.heading_deg * Math.PI) / 180, L = 2.4;
         return (
           <g key={c.camera_id}>
-            <line x1={X(c.x)} y1={Y(c.y)} x2={X(c.x + L * Math.cos(h))} y2={Y(c.y + L * Math.sin(h))} stroke="#e8ecf5" strokeWidth={2} />
-            <rect x={X(c.x) - 7} y={Y(c.y) - 7} width={14} height={14} fill="#e8ecf5" />
-            <text x={X(c.x)} y={Y(c.y) - 14} textAnchor="middle" style={{ fill: "#e8ecf5", fontFamily: "Press Start 2P", fontSize: 10 }}>{c.camera_id.replace("Camera_", "CAM ")}</text>
+            <line x1={X(c.x)} y1={Y(c.y)} x2={X(c.x + L * Math.cos(h))} y2={Y(c.y + L * Math.sin(h))} stroke="var(--text)" strokeWidth={2} />
+            <rect x={X(c.x) - 7} y={Y(c.y) - 7} width={14} height={14} fill="var(--text)" />
+            <text x={X(c.x)} y={Y(c.y) - 14} textAnchor="middle" style={{ fill: "var(--text)", fontFamily: "var(--sans)", fontWeight: 600, fontSize: 12 }}>{c.camera_id.replace("Camera_", "Cam ")}</text>
           </g>
         );
       })}

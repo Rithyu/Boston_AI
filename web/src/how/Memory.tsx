@@ -27,17 +27,17 @@ export default function Memory() {
   };
 
   return (
-    <div className="grid" style={{ gap: 18 }}>
+    <div className="grid gap-4">
       <div className="split">
         <div className="card" data-reveal>
           <h2>Ask, and watch the answer get built</h2>
           <div className="suggest">
             {[withRows, without].filter(Boolean).map((s) => <button key={s} onClick={() => ask(s)} disabled={busy}>{s}</button>)}
           </div>
-          <form className="composer" onSubmit={(e) => { e.preventDefault(); if (q.trim()) ask(q.trim()); }} style={{ marginTop: 12 }}>
+          <form className="composer mt-3" onSubmit={(e) => { e.preventDefault(); if (q.trim()) ask(q.trim()); }}>
             <label className="sr-only" htmlFor="how-q">Question</label>
             <input id="how-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about this run" />
-            <button className="btn-arcade" disabled={busy || !q.trim()}>{busy ? "…" : "ASK ▶"}</button>
+            <button className="btn primary" disabled={busy || !q.trim()}>{busy ? "…" : "ASK ▶"}</button>
           </form>
           {err && <ErrorPanel error={err} />}
           {ans && <div className="pipeline">
@@ -47,13 +47,13 @@ export default function Memory() {
               {ans.sql.map((x, i) => <div key={i}><p className="muted" style={{ margin: "0 0 4px" }}>{x.purpose}</p>
                 <pre className="code" style={{ maxHeight: 200 }}>{x.sql}{"\n-- args: "}{JSON.stringify(x.args)}</pre></div>)}</div>
             <div className="flow-step"><div className="step-k">3 · ROWS RETURNED</div>
-              {ans.rows.length === 0 ? <Chip kind="warn">NO RECORDS</Chip> :
+              {ans.rows.length === 0 ? <Chip kind="warn">No records</Chip> :
                 <ul className="answer-list">{ans.rows.slice(0, 6).map((r) => (
                   <li key={r.event_id}><span className="mono">{r.t_start.toFixed(1)} s</span> · {r.type.replace(/_/g, " ")} · {r.cameras.map(cam).join(", ")}
                     <span className="muted"> · {r.status}</span></li>))}
                   {ans.rows.length > 6 && <li className="muted">and {ans.rows.length - 6} more{ans.total !== null ? ` (${ans.total} in all)` : ""}</li>}</ul>}</div>
             <div className="flow-step"><div className="step-k">4 · THE ANSWER</div>
-              <div className="chips" style={{ marginBottom: 8 }}>
+              <div className="chips mb-2">
                 <Chip kind={ans.model_called ? "warn" : "ok"}>{ans.model_called ? "a model phrased it" : "no model called"}</Chip>
                 <Chip kind="mono">source: {ans.source}</Chip>
                 <Chip kind="mono">{ans.cited.length} of {ans.retrieved.length} rows cited</Chip></div>
@@ -69,7 +69,7 @@ export default function Memory() {
         <div className="card" data-reveal>
           <h2>What Memory wrote for this run</h2>
           {mem.error ? <ErrorPanel error={mem.error} /> : !mem.data ? <Loading /> : <>
-            <HBars log items={mem.data.tables.filter((t) => t.rows > 0).map((t) => ({ label: t.table, value: t.rows, color: "#a78bfa" }))} />
+            <HBars log items={mem.data.tables.filter((t) => t.rows > 0).map((t) => ({ label: t.table, value: t.rows, color: "var(--series-4)" }))} />
             {mem.data.tables.some((t) => !t.rows) && <p className="muted">Tables with no rows for this run: {mem.data.tables.filter((t) => !t.rows).map((t) => t.table).join(", ")}.</p>}
             <p className="source">Row counts per table for this run in {mem.data.db}, log scale. Every other screen reads these rows.</p>
           </>}

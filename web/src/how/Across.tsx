@@ -26,8 +26,8 @@ function TransitWindow({ c, pick, onPick }: { c: HowCorrelation; pick: string | 
   const xt = Array.from({ length: Math.floor(gmax / 2) + 2 }, (_, i) => i * 2 - 2).filter((v) => v >= gmin && v <= gmax);
   return (
     <div ref={box}><svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Transit window: gap against ground distance">
-      <polygon points={band} fill="rgba(52,211,153,.12)" stroke="#34d399" strokeDasharray="6 6" />
-      <line x1={x(0)} x2={x(0)} y1={m.t} y2={H - m.b} stroke="#3a4257" />
+      <polygon points={band} fill="var(--verified)" fillOpacity={0.12} stroke="var(--verified)" strokeDasharray="6 6" />
+      <line x1={x(0)} x2={x(0)} y1={m.t} y2={H - m.b} stroke="var(--line-strong)" />
       {xt.map((t) => <text key={t} x={x(t)} y={H - 18} textAnchor="middle">{t}</text>)}
       {[0, 0.25, 0.5, 0.75, 1].map((f) => <text key={f} x={m.l - 8} y={y(f * dmax) + 4} textAnchor="end">{(f * dmax).toFixed(0)}</text>)}
       <text className="title" x={m.l} y={12}>ground distance (calibration units)</text>
@@ -35,7 +35,7 @@ function TransitWindow({ c, pick, onPick }: { c: HowCorrelation; pick: string | 
       {pts.map((p) => (
         <g key={p.incident_id} onClick={() => onPick(p.incident_id)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
            aria-label={`incident: gap ${p.gap_s} s, distance ${p.distance}`} onKeyDown={(e) => e.key === "Enter" && onPick(p.incident_id)}>
-          <circle cx={x(p.gap_s!)} cy={y(p.distance!)} r={pick === p.incident_id ? 10 : 7} fill="#ffb547" stroke={pick === p.incident_id ? "#e8ecf5" : "#10131c"} strokeWidth={2} />
+          <circle cx={x(p.gap_s!)} cy={y(p.distance!)} r={pick === p.incident_id ? 10 : 7} fill="var(--tentative)" stroke={pick === p.incident_id ? "var(--text)" : "var(--surface)"} strokeWidth={2} />
         </g>))}
     </svg></div>
   );
@@ -52,10 +52,10 @@ export default function Across() {
   const sel = c.incidents.find((i) => i.incident_id === pick) ?? c.incidents[0];
 
   return (
-    <div className="grid" style={{ gap: 18 }}>
+    <div className="grid gap-4">
       <div className="split">
         <div className="card" data-reveal>
-          <div className="headline"><h2 style={{ margin: 0 }}>The site, from above</h2><Tentative /></div>
+          <div className="headline"><h2 className="m-0">The site, from above</h2><Tentative /></div>
           <SiteMap data={map.data} />
           <p className="source">Cameras and headings from {map.data.source}; dots are tracks projected to the floor through each camera's homography
             (every {map.data.every_n_frames}th frame); the dashed outline is floor at least two cameras see; amber dashed lines are the stored incidents.</p>
@@ -73,22 +73,22 @@ export default function Across() {
           <p className="muted"><b>Why tentative:</b> the system never compares how two tracks look. A plausible walk between two views is evidence, not
             identity, so every link says TENTATIVE.</p>
           <p className="source">Settings: {c.source} (defaults; none set against the answer key, D-045). The labelled hand-off is a diagnosed 0/1 (D-050):
-            see <Link className="glow" to="/scoreboard">SCOREBOARD → ACCURACY</Link>.</p>
+            see <Link className="linkish" to="/scoreboard">Scoreboard → Accuracy</Link>.</p>
         </div>
       </div>
       <div className="split">
         <div className="card" data-reveal>
           <h2>The transit window, and this run's links</h2>
-          {c.incidents.length === 0 ? <Empty title="NO LINKS">No incident is stored for this run.</Empty> : <TransitWindow c={c} pick={sel?.incident_id ?? null} onPick={setPick} />}
+          {c.incidents.length === 0 ? <Empty title="No links">No incident is stored for this run.</Empty> : <TransitWindow c={c} pick={sel?.incident_id ?? null} onPick={setPick} />}
           <p className="source">Band: computed from the settings above. Dots: each stored incident's gap and ground distance, read from its stored
             rationale. Click one.</p>
         </div>
         <div className="card" data-reveal>
           <h2>Link</h2>
           {sel ? <>
-            <div className="chips" style={{ marginBottom: 10 }}><Tentative />
+            <div className="chips mb-3"><Tentative />
               <Chip kind="mono">gap {sel.gap_s ?? "?"} s · distance {sel.distance ?? "?"}</Chip></div>
-            <p style={{ marginTop: 0 }}>{sel.rationale}</p>
+            <p className="mt-0">{sel.rationale}</p>
             <Link className="btn" to={`/incidents/${sel.incident_id}`}>Open the incident ▸</Link>
           </> : <p className="muted">No incident is stored for this run.</p>}
         </div>

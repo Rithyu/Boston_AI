@@ -14,9 +14,10 @@ data/proc/
 # the one exception: the test fixture database (CLAUDE.md), built by `main.py build-fixture`
 !tests/fixtures/wh026.db
 
-# model weights
+# model weights (data/weights/ also holds the YOLOE text encoder mobileclip_blt.ts and the bake-only .bake_deps/)
 *.pt
 *.onnx
+data/weights/
 
 # Player frames from `main.py precompute` live in data/proc/demo/frames (covered by data/proc/ above).
 

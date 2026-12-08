@@ -1,0 +1,14 @@
+# Detector vocabulary for the YOLOE open-vocabulary detector (Review Phase 2 Step 7, D-065).
+# Owner-approved 2026-12-08; 'cardboard box' replaced by 'stack of boxes' the same day (owner), after a
+# 16-frame check found 0 detections >= 0.25 for 'cardboard box' and 49 for 'stack of boxes' (D-065).
+# These names are baked into data/weights/yoloe-11s-wh026.pt once by
+# data/scripts/bake_yoloe.py; at run time the detector reads them back from the weights (model.names).
+#
+# Chosen from what the scene contains (people, cartons, pallets, a forklift, wheeled robots), never from
+# the answer key, which has no class field. Changing this list means re-baking and a DECISIONS entry.
+classes:
+  - person
+  - stack of boxes
+  - pallet
+  - forklift
+  - mobile robot

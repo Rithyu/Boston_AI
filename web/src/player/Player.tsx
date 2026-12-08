@@ -4,8 +4,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Overlays } from "../lib/api";
 import { frameUrl } from "../lib/format";
+import { classToken, useThemeColors } from "../lib/theme";
 
-const PERSON = "#22d3ee", OTHER = "#a78bfa";
+const TOKENS = ["video-person", "video-stack", "video-pallet", "video-forklift", "video-robot", "video-other", "video-follow", "video-scrim"] as const;
 const DRAW_W = 960, DRAW_H = 540;
 
 /** A request to jump: `id` changes on every request so the same frame can be sought twice. */
@@ -26,6 +27,8 @@ export default function Player({ cams, frames, overlays, fps, srcSize, seek, onF
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const images = useRef<Map<string, HTMLImageElement>>(new Map());
   const [, force] = useState(0);
+  const col = useThemeColors(TOKENS);
+  const colour = (label: string) => col[classToken(label) as (typeof TOKENS)[number]];
 
   useEffect(() => {
     if (!seek) return;
@@ -52,7 +55,7 @@ export default function Player({ cams, frames, overlays, fps, srcSize, seek, onF
     cams.forEach((cam, k) => {
       const cv = canvases.current[k]; if (!cv) return;
       const c = cv.getContext("2d"); if (!c) return;
-      c.fillStyle = "#0a0c12"; c.fillRect(0, 0, DRAW_W, DRAW_H);
+      c.fillStyle = col["video-scrim"]; c.fillRect(0, 0, DRAW_W, DRAW_H);
       const im = img(cam, frame);
       if (im && im.complete && im.naturalWidth) c.drawImage(im, 0, 0, DRAW_W, DRAW_H);
       for (const b of overlays[cam]?.[String(frame)] ?? []) {
@@ -60,14 +63,14 @@ export default function Player({ cams, frames, overlays, fps, srcSize, seek, onF
         const id = `${cam}:${b[0]}`, hl = highlight.has(id), dim = highlight.size > 0 && !hl;
         c.globalAlpha = dim ? 0.3 : 1;
         c.lineWidth = hl ? 4 : 2;
-        c.strokeStyle = hl ? "#ffffff" : b[1] === "person" ? PERSON : OTHER;
+        c.strokeStyle = hl ? col["video-follow"] : colour(b[1]);
         c.setLineDash(b[6] === "lost" ? [6, 5] : []);
         c.strokeRect(b[2] * sx, b[3] * sy, (b[4] - b[2]) * sx, (b[5] - b[3]) * sy);
         c.setLineDash([]);
-        const txt = `${b[1]} ${b[0]}`;
+        const txt = b[7] ? `${b[7]} · ${b[1]} ${b[0]}` : `${b[1]} ${b[0]}`; // global id first (D-066, tentative)
         c.font = "600 15px 'JetBrains Mono', monospace";
         const w = c.measureText(txt).width + 10;
-        c.fillStyle = "rgba(10,12,18,.85)"; c.fillRect(b[2] * sx, Math.max(0, b[3] * sy - 22), w, 21);
+        c.fillStyle = col["video-scrim"]; c.fillRect(b[2] * sx, Math.max(0, b[3] * sy - 22), w, 21);
         c.fillStyle = c.strokeStyle as string; c.fillText(txt, b[2] * sx + 5, Math.max(15, b[3] * sy - 6));
         c.globalAlpha = 1;
       }
@@ -128,8 +131,8 @@ export default function Player({ cams, frames, overlays, fps, srcSize, seek, onF
         ))}
       </div>
       <div className="bar">
-        <button className="btn-arcade" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause" : "Play"}>
-          {playing ? "❚❚ PAUSE" : "▶ PLAY"}</button>
+        <button className="btn primary" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause" : "Play"}>
+          {playing ? "Pause" : "Play"}</button>
         <input type="range" min={0} max={n - 1} value={frame} aria-label="Frame"
                onChange={(e) => { setFrame(+e.target.value); }} />
         <span className="clock">t = {(frame / fps).toFixed(1)} s · frame {frame}/{n - 1}</span>
@@ -137,16 +140,17 @@ export default function Player({ cams, frames, overlays, fps, srcSize, seek, onF
           <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option>
         </select>
       </div>
-      <div className="chips" style={{ marginTop: 12 }}>
+      <div className="chips classes mt-3">
         {labels.map((l) => (
-          <button key={l} className="btn" aria-pressed={!hidden.has(l)} style={{ color: l === "person" ? PERSON : OTHER, minHeight: 36, padding: "6px 12px", fontSize: 14 }}
-                  onClick={() => setHidden((h) => { const s = new Set(h); s.has(l) ? s.delete(l) : s.add(l); return s; })}>{l}</button>
+          <button key={l} className="btn" aria-pressed={!hidden.has(l)} title={hidden.has(l) ? `Show ${l}` : `Hide ${l}`}
+                  onClick={() => setHidden((h) => { const s = new Set(h); s.has(l) ? s.delete(l) : s.add(l); return s; })}>
+            <i className="swatch" style={{ background: `var(--${classToken(l)})` }} aria-hidden />{l}</button>
         ))}
         {highlight.size > 0 && <span className="chip accent">following {[...highlight].join(", ")}</span>}
       </div>
-      <p className="source" style={{ marginBottom: 0 }}>
+      <p className="source mb-0">
         {missing.length ? `No frames extracted for ${missing.join(", ")} (main.py precompute): boxes only. ` : ""}
-        Boxes are the tracks stored for this run (dashed = lost). Click a box to follow it · space plays · ← → step.
+        Boxes are the tracks stored for this run (dashed = lost); G ids are floor-plane tracks, identity tentative. Click a box to follow it · space plays · ← → step.
       </p>
     </div>
   );

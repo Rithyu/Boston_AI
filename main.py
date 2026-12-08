@@ -200,7 +200,19 @@ def _correlate(settings: Settings, args: argparse.Namespace) -> int:
     facts = TrackFacts.from_scene_states(runs)
     projector = HomographyGroundProjector(registry, (settings.working_width, settings.working_height))
     records = records_from_candidates(cands)
-    if args.method == "components":  # D-037 baseline
+    if args.method == "ground":  # D-066: hand-offs read off floor-plane tracks
+        from services.ground_tracker import GroundTrackCorrelator, track_scene
+
+        gt = track_scene(runs, projector, (settings.working_width, settings.working_height))
+        incidents = GroundTrackCorrelator(gt).group(records)
+        s = gt.summary()
+        (pred_dir / "ground_tracks.json").write_text(json.dumps(
+            {"summary": s, "config": gt.cfg.model_dump(), "identity_status": "tentative",
+             "global_tracks": [g.to_dict(settings.t0_unix) for g in gt.global_tracks()]}, indent=1), encoding="utf-8")
+        summary = (f"floor-plane tracks: {s['global_tracks']} global from {s['local_tracks']} local person tracks, "
+                   f"{s['multi_camera']} seen by 2+ cameras, {s['joined_fragments']} same-camera fragments joined, "
+                   f"{s["splits"]} same-camera collisions split, {s["merges"]} global tracks merged; {len(incidents)} incidents (ground, D-066)")
+    elif args.method == "components":  # D-037 baseline
         corr = TransitionCorrelator(facts, projector)
         incidents = corr.group(records)
         summary = f"{len(corr.links(records))} links, {len(incidents)} incidents (connected components, D-037)"
@@ -228,6 +240,15 @@ def _correlate(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def _recorded_weights(settings: Settings, run: str | Path) -> Path:
+    """The weights a recorded SceneState run was made with, from its meta.json; runs recorded before the setting
+    existed in meta came from yolo11n.pt (D-065)."""
+    from infrastructure.scenestate_store import read_meta
+
+    sub = ((read_meta(Path(run)).get("config") or {}).get("weights_subpath")) or "weights/yolo11n.pt"
+    return settings.data_path(sub)
+
+
 def _pipeline(settings: Settings, args: argparse.Namespace) -> int:
     """Phase 3: replay a recorded run through all six agents (stub Router/Reasoner unless --vlm; TrackFactVerifier)."""
     from agents.stub_agents import InMemoryMemory, StubReasoner, StubRouter
@@ -237,7 +258,7 @@ def _pipeline(settings: Settings, args: argparse.Namespace) -> int:
     from infrastructure.event_bus import CHANNELS, EventBus
     from infrastructure.orchestrator import Pipeline, Tracer
     from infrastructure.scenestate_store import ReplayPerception, read_meta, read_run, recorded_batches
-    from services.detector import coco_labels
+    from services.detector import weights_labels
     from services.tracker import ByteTrackTracker
 
     run_dir = Path(args.run)
@@ -292,8 +313,8 @@ def _pipeline(settings: Settings, args: argparse.Namespace) -> int:
             cam, config=settings.tracker_config_resolved, image_size=(settings.working_width, settings.working_height))),
         trigger=TrackRuleTrigger(TriggerConfig.from_file(settings.triggers_path), scene),
         router=router, reasoner=reasoner,
-        # Recorded runs come from yolo11n.pt (COCO); test_verifier checks coco_labels() equals its classes
-        verifier=TrackFactVerifier(coco_labels()), memory=memory, bus=bus, tracer=Tracer(settings.bus_log_capacity),
+        # the vocabulary of the detector that recorded these SceneStates, not today's default (D-065)
+        verifier=TrackFactVerifier(weights_labels(_recorded_weights(settings, args.run))), memory=memory, bus=bus, tracer=Tracer(settings.bus_log_capacity),
         status_interval_s=settings.status_interval_s,
         cloud_calls_remaining=settings.router_max_cloud_calls_per_run,
         budget_remaining_usd=settings.router_max_cost_usd_per_run)
@@ -313,7 +334,8 @@ def _pipeline(settings: Settings, args: argparse.Namespace) -> int:
         # Stated from the start, so a page showing the run while it is written names its machine and condition; the
         # complete artifact (wall time, suspend) replaces this one at the end.
         memory.put_artifact("run", {"condition": condition.to_dict(), "machine": machine_profile(), "mode": mode,
-                                    "source_run": portable_path(run_dir), "in_progress": True})
+                                    "source_run": portable_path(run_dir), "in_progress": True,
+                                    "detector": _recorded_weights(settings, args.run).name})
         recorder.attach(bus, pipe.tracer, pipe.status)
     try:
         asyncio.run(run_recorded(pipe, batches, recorder))
@@ -367,6 +389,7 @@ def _pipeline(settings: Settings, args: argparse.Namespace) -> int:
         memory.put_artifact("run", {"condition": condition.to_dict(), "machine": machine_profile(),
                                     "suspend": suspend.to_dict(), "mode": mode, "wall_s": wall,
                                     "source_run": portable_path(run_dir),
+                                    "detector": _recorded_weights(settings, args.run).name,
                                     "replay": _replay_stats(reasoner, args) if args.vlm else None})
         left = memory.close()
         print(f"memory: run {memory.run_id} written to {args.db}"
@@ -506,6 +529,14 @@ def _store_incidents(settings: Settings, db: Path, run: Path):  # type: ignore[n
         incidents = corr.group(records)
         for inc in incidents:
             repo.insert_incident(run_id, inc)
+        # floor-plane tracks of the same tracks (D-066), stored as a run artifact for the map, player and incidents
+        from services.ground_tracker import track_scene
+
+        size = (settings.working_width, settings.working_height)
+        gt = track_scene(runs, HomographyGroundProjector(registry, size), size)
+        repo.put_artifact(run_id, "ground_tracks", {
+            "summary": gt.summary(), "config": gt.cfg.model_dump(), "identity_status": "tentative",
+            "global_tracks": [g.to_dict(settings.t0_unix) for g in gt.global_tracks()]})
     finally:
         repo.close()
     return run_id, records, incidents
@@ -700,7 +731,7 @@ def main(argv: list[str] | None = None) -> int:
     vb.add_argument("--n", type=int, default=10, help="number of calls")
     k = sub.add_parser("correlate", help="link saved Trigger output across cameras into incidents.jsonl")
     k.add_argument("--pred", required=True, help="Trigger output directory (candidates.jsonl + meta.json)")
-    k.add_argument("--method", choices=("one_to_one", "components"), default="one_to_one",
+    k.add_argument("--method", choices=("one_to_one", "components", "ground"), default="one_to_one",
                    help="one_to_one (D-045, reported) or components (D-037 baseline)")
     s_ = sub.add_parser("score", help="score saved Trigger output against data/annotations/wh026.json")
     s_.add_argument("--pred", required=True, help="directory holding candidates.jsonl (and optional incidents.jsonl)")

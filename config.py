@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     data_root: Path = PROJECT_ROOT / "data"
     raw_subdir: str = "raw/MTMC_Tracking_2026/test/Warehouse_026"
     proc_subdir: str = "proc/wh026_60s_5fps"
-    weights_subpath: str = "weights/yolo11n.pt"
+    weights_subpath: str = "weights/yoloe-11s-wh026.pt"  # D-065; yolo11n.pt stays selectable
     annotated_subdir: str = "proc/annotated"
     scenestates_subdir: str = "proc/scenestates"
     reference_run: str | None = Field(

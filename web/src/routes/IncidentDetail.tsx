@@ -19,22 +19,22 @@ export default function IncidentDetail() {
   if (incidents.error) return <ErrorPanel error={incidents.error} />;
   if (!incidents.data) return <Loading />;
   const inc = incidents.data.find((i) => i.incident_id === id);
-  if (!inc) return <Empty title="NO SUCH INCIDENT">Incident <span className="mono">{id}</span> is not in run {run.run_id}. <Link className="glow" to="/incidents">All incidents ▸</Link></Empty>;
+  if (!inc) return <Empty title="No such incident">Incident <span className="mono">{id}</span> is not in run {run.run_id}. <Link className="linkish" to="/incidents">All incidents</Link></Empty>;
   const first = inc.events[0];
   const follow = [...new Set(inc.events.flatMap((e) => e.tracks))];
 
   return (
     <div ref={ref}>
-      <Hero stage="STAGE 2 · INCIDENT" glow={subject(inc)} title={`· ${inc.cameras.map(cam).join(" ⇢ ")}`}
+      <Hero eyebrow="Incident" title={`${subject(inc)} · ${inc.cameras.map(cam).join(" → ")}`}
             actions={<>
-              {first && <button className="btn-arcade" onClick={() => nav(`/?t=${first.t_start.toFixed(1)}&follow=${follow.join(",")}`)}>▶ PLAY IN FLOOR</button>}
-              <Link className="btn-arcade ghost" to="/incidents">◂ ALL INCIDENTS</Link>
+              {first && <button className="btn primary" onClick={() => nav(`/?t=${first.t_start.toFixed(1)}&follow=${follow.join(",")}`)}>Play in floor view</button>}
+              <Link className="btn" to="/incidents">All incidents</Link>
             </>}>
         {inc.rationale}
       </Hero>
 
       <div className="card" data-reveal>
-        <div className="headline"><h2 style={{ margin: 0 }}>Timeline</h2><Tentative /></div>
+        <div className="headline"><h2 className="m-0">Timeline</h2><Tentative /></div>
         <div className="timeline">
           {inc.events.map((e, i) => (
             <div key={e.event_id}>
@@ -48,7 +48,7 @@ export default function IncidentDetail() {
                     <Chip kind={`p${e.priority}` as "p1"}>P{e.priority}</Chip>
                     {e.route === "local" || e.route === "cloud" ? <Verdict v={e.verdict} /> : <Chip>not sent · {e.reason_code}</Chip>}
                     {e.tracks.map((t) => <Chip key={t} kind="mono">{t}</Chip>)}
-                    <Link className="glow" to={`/events/${e.event_id}`}>event details ▸</Link>
+                    <Link className="linkish" to={`/events/${e.event_id}`}>event details ▸</Link>
                   </div>
                 </div>
               </div>
