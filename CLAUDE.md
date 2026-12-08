@@ -52,13 +52,13 @@ Read `docs/PROGRESS.md` first, then `docs/DECISIONS.md`, `docs/TESTING.md` and `
 - Never edit `data/annotations/wh026.json`, the scoring rule, or thresholds to improve a number.
 
 ## Stack (fixed)
-- Core: Python 3.12, OpenCV, YOLO11n (Ultralytics), ByteTrack, asyncio, Pydantic, Ollama, Gemini, SQLite.
+- Core: Python 3.12, OpenCV, YOLOE-11s with a baked vocabulary (Ultralytics; D-065, `yolo11n.pt` stays selectable), ByteTrack, asyncio, Pydantic, Ollama, Gemini, SQLite.
 - Front end (D-059): React + TypeScript + Vite in `web/`, served with its read-only JSON API by Starlette/uvicorn (`server/`). Streamlit and Plotly were removed (D-060).
 - Charts: hand-built SVG components (`web/src/charts/`). Motion: GSAP from npm. Fonts are vendored in `web/public/fonts/` (no CDN).
 - No Kafka, Redis, vector database or Kubernetes. Ask before adding anything outside the stack.
 - Platform choices go in config, not code. Example: `VS_DETECTOR_DEVICE=cpu|mps|cuda`.
 - Keep Windows working.
-- Downloads: only Warehouse_026 and `yolo11n.pt`, and the weights only with the owner's approval. Ask before downloading anything else, models included. There are no runtime downloads (D-026).
+- Downloads: only Warehouse_026, `yolo11n.pt`, and (owner-approved, D-065) `yoloe-11s-seg.pt` and `mobileclip_blt.ts`; weights only with the owner's approval. Ask before downloading anything else, models included. There are no runtime downloads (D-026).
 - The demo must not depend on the network or the cloud key.
 
 ## Commands

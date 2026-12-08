@@ -3,8 +3,80 @@
 Read this first when resuming. Update at the end of every step.
 Numbering: **Review Phase 2** is the presentation we are building toward; **build Phase N** refers to
 `docs/PHASES.md`; the current plan is numbered **Steps 0-6** (Step 0 bootstrap, 1 build Phase 5, 2 build
-Phase 6, 3 measurements, 4 Operations front end, 4b the React rebuild and clean-up, 5 visualizer (all ten chapters built), 6 demo readiness (built)).
+Phase 6, 3 measurements, 4 Operations front end, 4b the React rebuild and clean-up, 5 visualizer (all ten chapters built), 6 demo readiness (built), 7 detector, floor-plane tracking and formal UI (built)).
 Git: no commits, the owner commits.
+
+## Review Phase 2, Step 7: YOLOE detector, floor-plane tracking, formal UI (2026-12-08). Status: built, tested, checked in the browser; nothing committed
+
+Owner request: wrong class names (cartons as suitcases), better cross-camera following, a formal UI with another
+colour theme and accurate spacing; "Technical functionality of the model is important". Machine: MacBook Air M4,
+16 GB. Every run here was started by the coding assistant: **uncontrolled**. Scoring runs are **stepped**.
+Decisions: D-065 (detector), D-066 (floor-plane tracker), D-067 (UI), D-068 (10 fps trial).
+
+### What changed
+- **Detector**: YOLOE-11s with the vocabulary person, stack of boxes, pallet, forklift, mobile robot, baked once
+  into `data/weights/yoloe-11s-wh026.pt` (`data/scripts/bake_yoloe.py`, `config/detector_classes.yaml`). Default
+  weights; `yolo11n.pt` stays selectable. The Verifier's labels come from each run's own weights.
+- **Floor-plane tracker** `services/ground_tracker.py`: person tracks of all cameras joined on the floor into global
+  ids `G1…`, identity tentative. Stored as the run artifact `ground_tracks` by precompute and replay; shown in the
+  player (`G3 · person 18`), on the map (lines), and on events and incidents (G chips). `correlate --method ground`
+  scores hand-offs read off one global track.
+- **UI**: light and dark themes from semantic tokens, a toggle in the top bar (system default), page headers instead
+  of "STAGE n" heroes, sentence case, a 4/8 spacing scale, 1440 px page width, tabular numerals, no arcade font,
+  glow or scanlines. The status bar names the run's detector; the Scoreboard names the detector behind its score.
+  `tests/unit/test_contrast.py` holds every text pair at 4.5:1 or better in both themes.
+
+### Measured (Mac, uncontrolled, stepped; reports in `data/proc/reports/`)
+| | YOLO11n (reference run) | YOLOE-11s |
+|---|---|---|
+| Batch of 4 p50 / p99, MPS | 29.9 / 39.7 ms | 71.7 / 82.7 ms |
+| Batch of 4 p50 / p99, CPU | 71.4 / 80.8 ms | 195.2 / 205.7 ms |
+| appearance found / labelled | 1 / 2 | 2 / 2 |
+| disappearance | 2 / 2 | 2 / 2 |
+| stationary_object | 5 / 5 | 5 / 5 (one likely wrong-person match, D-066) |
+| zone_entry, precision | 3 / 3, 3 / 3 | 3 / 3, 3 / 3 |
+| Hand-off, one-to-one, strict | 0 / 1 (1 of 4 cameras) | 1 / 1 (4 of 4), 15 incidents not in the key |
+| Hand-off, floor-plane tracks | not run | 1 / 1 (4 of 4), 2 incidents not in the key |
+| Person ids per camera, 5 fps | 5 / 4 / 8 / 4 | 7 / 4 / 12 / 7 |
+
+CPU and MPS give identical YOLOE scores. Class counts and churn: EVALUATION section 1b. 10 fps made churn worse,
+so 5 fps stays (D-068). Floor-plane tracks: 10 global from 28 local, 5 seen by more than one camera.
+
+### Demo data
+`main.py precompute --run data/proc/scenestates/stepped_cpu_20261208-120420`: `data/proc/demo/demo.db`, run
+`pipeline_vlm_stepped_20261208-143404` (stepped, gemma3:4b, 9 answered calls), 110 events, 16 incidents
+(one-to-one, tentative), 300 frames per camera. The YOLO11n demo databases are kept in
+`data/proc/demo_yolo11n_20261208/`. `doctor`: 15 checks, 0 FAIL, 1 WARN (no cloud key).
+
+### Tests
+`.venv/bin/python -m pytest -ra`: **457 passed, 1 xfailed** (`data/proc/reports/pytest_20261208-143558.xml`). The
+xfail is D-050 on the YOLO11n reference run, which the fixture and `needs_data` tests still use
+(`VS_REFERENCE_RUN` unchanged). `npm --prefix web run typecheck` and `build` pass.
+
+### Browser check (in-app browser, 1920×1080, light and dark)
+Every route renders with no console error; only localhost requests (fonts vendored); player labels show the new
+classes and G ids; the map draws the G lines; incident and event pages list their G ids; the Scoreboard shows 1/1
+with `yoloe-11s-wh026.pt`. The pane was hidden for part of the check, which pauses GSAP, so some screenshots show
+cards mid-fade.
+
+### Live 1x with YOLOE (gemma3:4b, uncontrolled; EVALUATION section 2)
+| Detector device | Batch p50 / p99 | Dropped of 1,200 | Local call p50 / p99 (n) | Failed | Report |
+|---|---|---|---|---|---|
+| mps | 134 / 531 ms | 188 (YOLO11n: 72) | 9.2 / 14.5 s (12) | 1 | `live_vlm_20261208-145011` |
+| cpu | 312 / 933 ms | 528 (YOLO11n: 96) | 9.0 / 12.9 s (12) | 2 | `live_vlm_20261208-145229` |
+
+Each failure is Ollama aborting gemma3:4b with "token repeat limit reached" (the model looping), not the detector.
+Perception was held up at most 6.3 ms. On CPU, 132 of 300 frames per camera are dropped, so a live demo with YOLOE
+should use MPS.
+
+### Does not work / not done
+- Run live in the app was not pressed with YOLOE; `main.py live` was run instead (below).
+- **Windows not run.** It needs the baked weights file copied (README); no platform code was added.
+- Plan deviations: floor-plane tracks are a run artifact, not new tables; the Verifier does not map "box" to "stack
+  of boxes"; the Reasoner prompt is unchanged (recorded answers are keyed on it); the bake's extra pip packages live
+  in `data/weights/.bake_deps`.
+- `perceive --annotate` overwrote the YOLO11n annotated clips in `data/proc/annotated/` (regenerable, not reports).
+- The scorer does not check identity, so one stationary match is probably the wrong person (D-066).
 
 ## Review Phase 2, Step 6: demo readiness (2026-12-08). Status: built, tested, checked in the browser; nothing committed
 

@@ -35,6 +35,7 @@ export default function IncidentDetail() {
 
       <div className="card" data-reveal>
         <div className="headline"><h2 className="m-0">Timeline</h2><Tentative /></div>
+        {inc.global_ids && inc.global_ids.length > 0 && <p className="muted">Floor-plane tracks of these events: <span className="gids">{(inc.global_ids ?? []).map((g) => <Chip key={g} kind="tentative" title="Floor-plane track (D-066): identity tentative, no appearance re-identification">{g}</Chip>)}</span></p>}
         <div className="timeline">
           {inc.events.map((e, i) => (
             <div key={e.event_id}>
@@ -42,13 +43,14 @@ export default function IncidentDetail() {
               <div className="tl-node">
                 <Thumb camera={e.camera} frame={Math.round(e.t_start * run.fps)} have={run.frames[e.camera]} label={cam(e.camera)} />
                 <div>
-                  <h3 style={{ margin: "0 0 6px", textTransform: "capitalize" }}>{typeName(e.type)} · <span className="mono">{e.t_start.toFixed(1)}–{e.t_end.toFixed(1)} s</span></h3>
-                  <p className="muted" style={{ margin: "0 0 10px" }}>{e.reason}</p>
+                  <h3 className="mb-2" style={{ textTransform: "capitalize" }}>{typeName(e.type)} · <span className="mono">{e.t_start.toFixed(1)}–{e.t_end.toFixed(1)} s</span></h3>
+                  <p className="muted mb-3">{e.reason}</p>
                   <div className="chips">
                     <Chip kind={`p${e.priority}` as "p1"}>P{e.priority}</Chip>
                     {e.route === "local" || e.route === "cloud" ? <Verdict v={e.verdict} /> : <Chip>not sent · {e.reason_code}</Chip>}
                     {e.tracks.map((t) => <Chip key={t} kind="mono">{t}</Chip>)}
-                    <Link className="linkish" to={`/events/${e.event_id}`}>event details ▸</Link>
+                    {(e.global_ids ?? []).map((g) => <Chip key={g} kind="tentative" title="Floor-plane track (D-066): identity tentative, no appearance re-identification">{g}</Chip>)}
+                    <Link className="linkish" to={`/events/${e.event_id}`}>Event details</Link>
                   </div>
                 </div>
               </div>

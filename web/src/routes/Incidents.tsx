@@ -41,7 +41,7 @@ export default function Incidents() {
         tentative: there is no appearance re-identification, so it never claims it is the same person or object.
       </Hero>
       <Tabs label="Incidents view" value={tab} onChange={setTab}
-            tabs={[{ id: "incidents", label: `INCIDENTS · ${incidents.data?.length ?? "…"}` }, { id: "events", label: `ALL EVENTS · ${events.data?.length ?? "…"}` }]} />
+            tabs={[{ id: "incidents", label: `Incidents · ${incidents.data?.length ?? "…"}` }, { id: "events", label: `All events · ${events.data?.length ?? "…"}` }]} />
 
       {tab === "incidents" && (incidents.error ? <ErrorPanel error={incidents.error} />
         : !incidents.data ? <Loading />
@@ -59,6 +59,7 @@ export default function Incidents() {
                   <Tentative />
                   <Chip kind="mono">{inc.events.length} events</Chip>
                   <Chip kind="mono">{inc.cameras.length} cameras</Chip>
+                  {(inc.global_ids ?? []).map((g) => <Chip key={g} kind="tentative" title="Floor-plane track (D-066): identity tentative, no appearance re-identification">{g}</Chip>)}
                 </div>
               </Link>
             );

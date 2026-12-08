@@ -6,67 +6,75 @@
 ```
 `demo` runs `doctor` first and stops on any FAIL. The expected result is all PASS except the cloud key (WARN: there is
 no key, D-052). It then makes a fresh session copy of the demo database and opens the app at
-http://127.0.0.1:8501. Turn wifi off if you want to show that nothing needs the network. Tick **Projector** in the top
-bar (it turns off scanlines and blinking). Do not press LIVE during the demo: it writes a new live report,
+http://127.0.0.1:8501. Turn wifi off if you want to show that nothing needs the network. Pick **Light** or **Dark** in the top
+bar to suit the room (light is easier to read on most projectors), and tick **Projector** (larger text, no animation). Do not press **Run live** during the demo: it writes a new live report,
 which changes the Scoreboard.
 
 Say every number off the screen; never from memory. If a screen says "not measured", say "not measured".
 
 ---
 
-### 0:00 Problem and constraint (HOW IT WORKS → 01 WHY)
-- Click: **HOW IT WORKS**, chapter **01 WHY**.
+### 0:00 Problem and constraint (How it works → 01 Why)
+- Click: **How it works**, chapter **01 Why**.
 - Say: "Four warehouse cameras, one laptop, no GPU server. A vision-language model can describe a scene, but on
   this hardware one call takes seconds, so it cannot look at every frame. The design question is which events get
   the model's time."
 - Point at the calculator. It is labelled **CALCULATED**: its inputs are the measured model latency and the frame
   rate, and its result is arithmetic, not a measurement.
 
-### 0:45 The floor in replay (FLOOR)
-- Click: **FLOOR**, then **▶ PLAY REPLAY**.
+### 0:45 The floor in replay (Floor)
+- Click: **Floor**, then **Play replay**.
 - Point at the mode badge in the top bar: **REALTIME REPLAY · RUNNING**, plus the machine, **uncontrolled**, and the
-  model. Say: "This is a replay of a recorded scene, not a live feed. The detector's output was recorded; the six
+  model, and the **Detector**: `yoloe-11s-wh026.pt`. Say: "This is a replay of a recorded scene, not a live feed. The detector's output was recorded; the six
   agents run for real at 1x; the model's answers are played back from the recording, so the demo needs no model and
   no network."
-- Point at the 2×2 player (boxes and track ids from stored rows) and the alert rail filling up.
+- Point at the 2×2 player: boxes labelled **person**, **stack of boxes**, **pallet**, **forklift**, **mobile robot** (an
+  open-vocabulary detector with this vocabulary baked in, D-065), each person box with its floor-plane id, for example
+  **G3 · person 18**. Say: "G3 is one track on the floor plane, followed across the cameras that see it. It is
+  tentative: joined by position, never by appearance." Then the alert rail filling up.
+- Optional: **Map** shows the G tracks as lines on the floor with the cameras' positions.
 - Read the hero sentence: how many recorded answers were used and how many requests had **no recorded answer**.
   Say: "A request the recording never answered is skipped and counted, never invented."
 
-### 1:45 Alert → incident (INCIDENTS)
+### 1:45 Alert → incident (Incidents)
 - Click an alert in the rail to open the event: type, camera, the model's answer verbatim, the **replayed wait**
   (not a model latency), and the Verifier's verdict per claim. Say: "The Verifier checks each claim against the
-  tracks. A person count can be checked; a forklift cannot, because the detector does not know forklifts, so that
-  claim stays uncertain."
-- Click: **INCIDENTS**. Open a **person** card (departure on one camera, arrival on another).
+  tracks, using the detector's own class names. A person count can be checked; 'three boxes' is not a count of
+  'stacks of boxes', so a claim like that stays uncertain."
+- Click: **Incidents**. Open a **person** card (departure on one camera, arrival on another).
 - Point at **TENTATIVE**. Say: "This link comes from timing, zone and ground-plane distance, read from the rationale:
   gap, distance, implied speed. There is no appearance re-identification, so every cross-camera identity is
-  tentative."
+  tentative." Point at the G chips: the floor-plane tracks the incident's events belong to.
 
-### 2:45 Ask (ASK)
-- Click: **ASK**, then the suggestion **What happened on camera 2?** Open **How it was answered**: the parsed
+### 2:45 Ask (Ask)
+- Click: **Ask**, then the suggestion **What happened on camera 2?** Open **How it was answered**: the parsed
   question, the SQL, the rows. Say: "The chatbot only states what is in a stored row."
 - Click **What happened on camera 7?** Point at the answer saying no row matches, and the chip **no model called**. Say: "There is no camera 7.
   It answers from the database or says there is nothing; it does not guess."
 
-### 3:30 How the two loops work (HOW IT WORKS → 02 and 10)
-- Click: chapter **02 TWO LOOPS**. Say: "The fast loop detects and tracks every frame; the slow loop spends the model
+### 3:30 How the two loops work (How it works → 02 and 10)
+- Click: chapter **02 Two loops**. Say: "The fast loop detects and tracks every frame; the slow loop spends the model
   only on events the Router picks. They never block each other."
-- Click: chapter **10 FOLLOW**. Step through one event from detection to Trigger, Router, Reasoner, Verifier and
+- Click: chapter **10 Follow**. Step through one event from detection to Trigger, Router, Reasoner, Verifier and
   Memory, with the time since the previous hop from the stored trace rows. Say that a hop's time includes any wait in a queue.
 
-### 4:30 Scoreboard (SCOREBOARD)
-- **FINDINGS**, finding 1: "The detector and the local model compete for the hardware. Two uncontrolled sets of runs
+### 4:30 Scoreboard (Scoreboard)
+- **Findings**, finding 1: "The detector and the local model compete for the hardware. Two uncontrolled sets of runs
   disagree on whether the CPU or the GPU detector is better, so that is open until the controlled runs."
 - Finding 2 (triage): "Urgent events get the model's time." Read the P1 / P3 / P5 counts off the chart.
-- **SPEED**: Mac next to Windows. Say: "Windows figures are from the Windows laptop's own reports, cited by decision
+- **Speed**: Mac next to Windows. Say: "Windows figures are from the Windows laptop's own reports, cited by decision
   number. Mac numbers are added, never written over Windows numbers."
-- **ACCURACY**: counts per type. Read one row aloud, for example zone_entry. Then the cross-camera hand-off:
-  "0 of 1 under the strict rule; one of four camera segments passes."
+- **Accuracy**: the chips name the report and its detector (`yoloe-11s-wh026.pt`). Counts per type: read one row
+  aloud, for example zone_entry. Then the cross-camera hand-off: "1 of 1 under the strict rule; all four camera
+  segments pass. With the previous detector, YOLO11n, it was 0 of 1; the rule and the answer key did not change, the
+  detector did." The YOLO11n figures stay in `docs/EVALUATION.md` next to these.
 
 ### 5:30 Limitations (say, no click needed; or open `docs/EVALUATION.md` section 6)
 - Every run so far is uncontrolled; the controlled runs are the owner's next step.
 - One 60 s scene, one run per configuration: counts, not rates.
-- The labelled hand-off is missed, and one appearance on Camera_0002 is missed. Neither was tuned away.
+- With YOLO11n the hand-off and one appearance on Camera_0002 were missed; YOLOE finds both. Nothing was tuned to the
+  key. YOLOE costs more per frame (p50 71.7 ms against 29.9 ms per batch of 4 on MPS).
+- One stationary match is probably the wrong person: the scorer does not check identity (D-066).
 - The local model is slow and sometimes loops; there is no cloud key, so the cloud path is untested.
 - The replay only contains the answers that were recorded.
 
@@ -87,8 +95,9 @@ reported as "not in the answer key", not as false positives.
 appearance re-identification, so the system can say "probably the same person", never "the same person".
 
 **Why does the local model give prose / uncertain answers?** It is a 4B model on a laptop. In JSON mode gemma3:4b
-gives structured claims most of the time, but the detector can only check person counts; claims about boxes, pallets
-or forklifts cannot be checked and stay uncertain. That is the Verifier doing its job, not a failure to hide.
+gives structured claims most of the time. The Verifier checks a claim only against the detector's own classes (person,
+stack of boxes, pallet, forklift, mobile robot); a claim in other words, such as a count of boxes, cannot be checked
+and stays uncertain. That is the Verifier doing its job, not a failure to hide.
 
 **What is controlled vs uncontrolled?** A controlled run is started by the owner from a standalone terminal with no
 browser or IDE open, on mains, with the machine's condition recorded. Every run shown today was started by the

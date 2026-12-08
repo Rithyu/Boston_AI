@@ -126,7 +126,7 @@ export default function Trigger() {
           {path && zoneEvent ? <>
             <div className="kv"><span>track</span><b>{zoneEvent.tracks[0]}</b></div>
             <div className="kv"><span>frames outside, then inside</span><b>{path.points.filter((p) => !p[3]).length} · {path.points.filter((p) => p[3]).length}</b></div>
-            <div className="kv"><span>candidate</span><b><Link className="linkish" to={`/events/${zoneEvent.event_id}`}>{typeName(zoneEvent.type)} · {zoneEvent.t_start.toFixed(1)} s ▸</Link></b></div>
+            <div className="kv"><span>candidate</span><b><Link className="linkish" to={`/events/${zoneEvent.event_id}`}>{typeName(zoneEvent.type)} · {zoneEvent.t_start.toFixed(1)} s</Link></b></div>
             <p className="muted">{zoneEvent.reason}</p>
           </> : <p className="muted">No zone entry was fired on this camera.</p>}
           <p className="source">Zone polygon: the clip set's scene (working-resolution pixels). Path: track_observations of this run.</p>

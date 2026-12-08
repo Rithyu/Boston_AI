@@ -105,13 +105,13 @@ export default function Loops({ how }: { how: How }) {
         <div className="headline">
           <div className="chips">
             <button className="btn primary" onClick={() => { if (now >= span) setNow(start); setPlaying((p) => !p); }} aria-pressed={playing}>
-              {playing ? "❚❚ PAUSE" : "▶ PLAY"}</button>
+              {playing ? "Pause" : "Play"}</button>
             <div className="viewtoggle" role="group" aria-label="Replay speed">
               {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}
             </div>
             <button className="btn" onClick={() => { setPlaying(false); setNow(start); }}>⏮ Start</button>
             {slowFirst !== null && <button className="btn" onClick={() => { setNow(Math.max(0, slowFirst! - 1)); setSpeed(4); setPlaying(true); }}>
-              Skip to the first model answer ▸</button>}
+              Skip to the first model answer</button>}
           </div>
           <span className="mono" aria-live="off">{now.toFixed(1)} s <span className="faint">of {span.toFixed(1)} s</span></span>
         </div>

@@ -83,7 +83,7 @@ export default function Floor() {
           <div className="tabs mb-4" role="tablist" aria-label="Filter alerts">
             {(["all", "sent", "incidents"] as Filter[]).map((f) => (
               <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
-                {f === "all" ? "ALL" : f === "sent" ? "SENT TO MODEL" : "IN INCIDENTS"}</button>
+                {f === "all" ? "All" : f === "sent" ? "Sent to a model" : "In incidents"}</button>
             ))}
           </div>
           {events.error ? <ErrorPanel error={events.error} what="the events could not be loaded" />
@@ -102,8 +102,8 @@ export default function Floor() {
                     </div>
                     <div className="chips meta">
                       <button className="btn sm" onClick={() => jump(e)}
-                              aria-label={`Seek to ${e.t_start.toFixed(1)} s and follow ${e.tracks.join(", ")}`}>▶ seek</button>
-                      <Link className="go" to={`/events/${e.event_id}`}>details ▸</Link>
+                              aria-label={`Seek to ${e.t_start.toFixed(1)} s and follow ${e.tracks.join(", ")}`}>Seek</button>
+                      <Link className="go" to={`/events/${e.event_id}`}>details</Link>
                     </div>
                   </div>
                 </div>
@@ -124,8 +124,9 @@ function FloorMap({ now, onTime }: { now: number; onTime: (t: number) => void })
   if (!map.data) return <Loading what="Loading map" />;
   return (
     <div>
-      <Legend items={[{ label: "person (ground point)", color: "var(--series-1)" }, { label: "other class", color: "var(--series-4)" },
-                      { label: "incident link · TENTATIVE", color: "var(--tentative)", dashed: true }]} />
+      <Legend items={[{ label: "Person (ground point)", color: "var(--series-1)" }, { label: "Other class", color: "var(--series-4)" },
+                      ...(map.data.global_tracks ? [{ label: "Floor-plane track (G id) · TENTATIVE", color: "var(--series-1)" }] : []),
+                      { label: "Incident link · TENTATIVE", color: "var(--tentative)", dashed: true }]} />
       <SiteMap data={map.data} now={now} />
       <div className="player"><div className="bar">
         <input type="range" min={0} max={span} step={0.2} value={now} aria-label="Map time"
@@ -133,7 +134,10 @@ function FloorMap({ now, onTime }: { now: number; onTime: (t: number) => void })
         <span className="clock">t = {now.toFixed(1)} s</span>
       </div></div>
       <p className="source">Track foot points projected to the ground with {map.data.source} (every {map.data.every_n_frames}th frame);
-        the last 3 s are bright. Links join the events of an incident and are never an identity claim.</p>
+        the last 3 s are bright. Links join the events of an incident and are never an identity claim.
+        {map.data.global_tracks
+          ? ` Lines are floor-plane tracks: views from different cameras${map.data.ground_config?.merge_m != null ? ` within ${map.data.ground_config.merge_m} m` : ""} at the same instant are joined, with no appearance re-identification (D-066)${map.data.ground_summary ? `; ${map.data.ground_summary.global_tracks} tracks from ${map.data.ground_summary.local_tracks} per-camera person tracks` : ""}.`
+          : " This run stored no floor-plane tracks."}</p>
     </div>
   );
 }

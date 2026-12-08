@@ -226,7 +226,10 @@ function Accuracy({ score }: { score: Score | null }) {
   return (
     <div className="grid">
       <div className="card" data-reveal>
-        <h2>Per event type · counts</h2>
+        <div className="headline"><h2 className="m-0">Per event type · counts</h2>
+          <span className="cluster"><Chip kind="mono">{score.file}</Chip>
+            {score.detector ? <Chip kind="mono">detector {score.detector}</Chip> : <NM text="detector not recorded" />}
+            <Chip kind="warn">stepped</Chip></span></div>
         <div className="table-wrap"><table className="t"><thead><tr><th>type</th><th>answer key</th><th>found / labelled</th><th>precision</th><th>predictions</th><th>not in the answer key</th></tr></thead>
           <tbody>{score.per_type.map((t) => <tr key={t.type}><td>{typeName(t.type)}</td>
             <td>{t.exhaustive ? <Chip kind="ok">exhaustive</Chip> : <Chip>partial</Chip>}</td>

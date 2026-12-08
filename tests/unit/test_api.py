@@ -150,3 +150,22 @@ def test_floor_plane_tracks_reach_the_map_overlays_and_events(tmp_path):
 def test_a_run_without_floor_plane_tracks_says_so_with_null(client, run):
     m = client.get(f"/api/runs/{run}/map").json()
     assert m["global_tracks"] is None and m["ground_summary"] is None
+
+
+def test_detector_named_from_artifact_then_recording_meta(tmp_path, monkeypatch):
+    """The status bar's detector (D-065): the run artifact's own record first; for older runs the recording's
+    meta.json, where no setting means yolo11n.pt; None when nothing records it (shown as "not recorded")."""
+    import json as _json
+
+    from server.data import db as dbmod
+
+    assert dbmod._detector({"detector": "yoloe-11s-wh026.pt"}, {}, "pipeline_x") == "yoloe-11s-wh026.pt"
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    (rec / "meta.json").write_text(_json.dumps({"config": {}}), encoding="utf-8")
+    monkeypatch.setattr(dbmod, "PROJECT_ROOT", tmp_path)
+    assert dbmod._detector({"source_run": "rec"}, {}, "pipeline_x") == "yolo11n.pt"
+    (rec / "meta.json").write_text(_json.dumps({"config": {"weights_subpath": "weights/yoloe-11s-wh026.pt"}}), encoding="utf-8")
+    assert dbmod._detector({"source_run": "rec"}, {}, "pipeline_x") == "yoloe-11s-wh026.pt"
+    assert dbmod._detector({}, {"weights_subpath": "weights/yolo11n.pt"}, "live_1") == "yolo11n.pt"
+    assert dbmod._detector({}, {}, "pipeline_x") is None

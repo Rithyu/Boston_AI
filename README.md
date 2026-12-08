@@ -1,12 +1,14 @@
 # Real-time Multi-Agent Vision Intelligence System
 
-Four synchronised warehouse cameras. A **fast loop** detects and tracks every frame (YOLO11n + ByteTrack) and a
+Four synchronised warehouse cameras. A **fast loop** detects and tracks every frame (YOLOE-11s + ByteTrack) and a
 Trigger turns tracks into candidate events. A **slow loop** spends vision-language-model calls only on the events a
 Router picks, and a Verifier checks each answer against the tracks. Six agents talk over one asyncio bus; Memory
 stores every event, message and decision in SQLite, and a grounded chatbot answers questions from those rows only.
 
-**Status: Review Phase 2.** Steps 0-6 are built: the six agents, persistence, the React front end with its "How it
-works" visualizer, and demo readiness (`doctor`, `demo`, the offline replay). See `docs/PROGRESS.md`; the measured
+**Status: Review Phase 2.** Steps 0-7 are built: the six agents, persistence, the React front end with its "How it
+works" visualizer, demo readiness (`doctor`, `demo`, the offline replay) and, in Step 7, an open-vocabulary
+detector with a warehouse vocabulary, floor-plane tracking across cameras (identity tentative) and a formal UI with
+light and dark themes. See `docs/PROGRESS.md`; the measured
 results, both machines side by side and the limitations are in `docs/EVALUATION.md`.
 
 ## What you need
@@ -21,8 +23,15 @@ results, both machines side by side and the limitations are in `docs/EVALUATION.
 
 Data (not in the repository): NVIDIA PhysicalAI-SmartSpaces `MTMC_Tracking_2026/test/Warehouse_026` (CC BY 4.0,
 © NVIDIA Corporation, https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) under
-`data/raw/MTMC_Tracking_2026/test/Warehouse_026/`, and `yolo11n.pt` at `data/weights/yolo11n.pt`. Nothing is
-downloaded at run time (D-026). Raw and processed media, weights and databases are never committed; the one exception
+`data/raw/MTMC_Tracking_2026/test/Warehouse_026/`, and the detector weights in `data/weights/` (below). Nothing is
+downloaded at run time (D-026).
+
+**Detector weights (D-065).** The default detector is `data/weights/yoloe-11s-wh026.pt`: YOLOE-11s with the
+vocabulary of `config/detector_classes.yaml` baked in (SHA-256 `678b737f…177ea`, checked by `main.py doctor`).
+- Mac (where it was made): `yoloe-11s-seg.pt` and `mobileclip_blt.ts` in `data/weights/`, then
+  `.venv/bin/python data/scripts/bake_yoloe.py`. The bake's extra packages live in `data/weights/.bake_deps`.
+- Windows: copy the baked `yoloe-11s-wh026.pt` into `data\weights\`. No text encoder is needed to run it.
+- The previous detector stays selectable: `VS_WEIGHTS_SUBPATH=weights/yolo11n.pt`. Raw and processed media, weights and databases are never committed; the one exception
 is the test fixture `tests/fixtures/wh026.db`.
 
 ## Set up (once)

@@ -10,7 +10,8 @@ Machines:
 - **Windows**: Ryzen 7 7735U, CPU only, Windows 11. Its reports are on that laptop, not on this machine; Windows
   figures are quoted from the decision rows that recorded them (D-031, D-044), never re-typed from memory.
 
-Models: YOLO11n (`yolo11n.pt`, SHA-256 `0ebbc80d…44ee1`), imgsz 640, conf 0.25, ByteTrack. Local VLMs through
+Models: YOLO11n (`yolo11n.pt`, SHA-256 `0ebbc80d…44ee1`) for sections marked so, and from Step 7 YOLOE-11s
+(`yoloe-11s-wh026.pt`, D-065) where named; imgsz 640, conf 0.25, ByteTrack. Local VLMs through
 Ollama: `gemma3:4b` (this Mac's choice, D-055), `qwen2.5vl:3b` (fallback, D-053), `moondream:1.8b` (the `config.py`
 default, used on Windows). Cloud: none (no key, D-052).
 
@@ -42,6 +43,39 @@ the tIoU of the predicted segment against the label: Camera_0000 0.0 (fail), Cam
 Camera_0002 0.0 (fail), Camera_0003 0.3333 (pass). 7 predicted incidents are not in the answer key. Identity across
 cameras is **TENTATIVE** in every row: there is no appearance re-identification.
 
+### 1b. YOLOE-11s with the warehouse vocabulary (Step 7, D-065, D-066)
+
+Recordings `stepped_cpu_20261208-120420` and `stepped_mps_20261208-120354` (Mac, stepped, uncontrolled), detector
+`yoloe-11s-wh026.pt` (SHA-256 `678b737f…177ea`; vocabulary person, stack of boxes, pallet, forklift, mobile robot),
+imgsz 640, conf 0.25, ByteTrack. Reports `score_stepped_{cpu_20261208-120420_20261208-120600,mps_20261208-120354_20261208-120539}_one_to_one.json`
+and `…_ground.json`. **CPU and MPS scores are identical.** The YOLO11n rows above stay as they are.
+
+| Event type | Key exhaustive? | Labelled observations found | Predictions not in the answer key | Delay median (definition) |
+|---|---|---|---|---|
+| object_appearance | no | 2 of 2 (`ev_appear_cam2_worker` now found) | 28 of 30 | 0.3 s (start − label start) |
+| object_disappearance | no | 2 of 2 | 34 of 36 | 1.1 s (start − label start) |
+| stationary_object | no | 5 of 5 (one likely wrong-person match, D-066) | 32 of 37 | 5.2 s (alert − label start) |
+| zone_entry | **yes** | 3 of 3; precision 3 of 3 | 0 | 0.0 s |
+| zone_exit | not labelled | n/a | 4 predictions of an unlabelled type | n/a |
+
+**Cross-camera incident** `inc_worker_handoff`, strict rule unchanged:
+- one-to-one correlation: **1 of 1**, all 4 cameras pass (tIoU 0.47 / 0.43 / 0.54 / 1.00); 15 predicted incidents
+  not in the answer key;
+- floor-plane tracks (`correlate --method ground`, gates 0.75 m, D-066): **1 of 1**, the same 4 cameras pass;
+  2 predicted incidents not in the answer key.
+
+Identity is **TENTATIVE** in both. What changed: the detector, nothing in the Trigger, the scoring rule or the key.
+
+**Detections per class** (YOLOE MPS run, 300 frames per camera): Camera_0000 stack of boxes 688, person 382,
+forklift 15, mobile robot 13; Camera_0001 stack of boxes 1,590, person 348; Camera_0002 person 556; Camera_0003
+stack of boxes 1,296, person 352. No suitcase, laptop or skateboard (YOLO11n: 449 suitcase on Camera_0000, 238
+laptop on Camera_0003). Person detections with YOLO11n: 269 / 327 / 443 / 316.
+
+**Track churn** (person ids per camera / ids shorter than 1 s, `churn_*` reports): YOLO11n 5 fps 5/4/8/4 and
+1/1/2/0; YOLOE 5 fps 7/4/12/7 and 2/0/0/1; YOLOE 10 fps 10/5/11/10 and 4/1/0/4, so 5 fps is kept (D-068). YOLOE
+finds more people, and more of them for short spans, which the floor-plane tracker joins: 28 local person tracks
+become 10 global tracks, 5 of them seen by more than one camera.
+
 ## 2. Speed of the fast loop
 
 ### Stepped (detector alone, no model running)
@@ -50,6 +84,8 @@ cameras is **TENTATIVE** in every row: there is no appearance re-identification.
 | Mac | cpu | 71.4 / 80.8 ms | 53.9 | `perception_stepped_cpu_20261207-215334` |
 | Mac | mps | 29.9 / 39.7 ms | 123.2 | `perception_stepped_mps_20261207-215407` |
 | Mac | mps (second run) | 33.7 / 42.6 ms | 111.6 | `perception_stepped_mps_20261207-215514` |
+| Mac | cpu, **YOLOE-11s** | 195.2 / 205.7 ms | 20.2 | `perception_stepped_cpu_20261208-120420` |
+| Mac | mps, **YOLOE-11s** | 71.7 / 82.7 ms | 54.0 | `perception_stepped_mps_20261208-120354` |
 | Windows | cpu | p50 137 ms; 7.2 fps per camera; 27-29 img/s | | PROGRESS Phase 3 / D-031 |
 
 ### Realtime 1x (live: video files, YOLO, Trigger and slow loop together)
@@ -64,6 +100,8 @@ answered calls.
 | Mac | gemma3:4b | mps | 102 / 381 ms | 72 | 12.5 / 14.9 s (14) | `live_vlm_20261208-010235` |
 | Mac | moondream:1.8b | cpu | 166 / 905 ms | 408 | 3.7 / 13.9 s (19) | `live_vlm_20261208-010409` |
 | Mac | moondream:1.8b | mps | 81 / 361 ms | 32 | 3.2 / 5.4 s (23) | `live_vlm_20261208-010539` |
+| Mac | gemma3:4b | mps, **YOLOE-11s** | 134 / 531 ms | 188 | 9.2 / 14.5 s (12) | `live_vlm_20261208-145011` |
+| Mac | gemma3:4b | cpu, **YOLOE-11s** | 312 / 933 ms | 528 | 9.0 / 12.9 s (12) | `live_vlm_20261208-145229` |
 | Windows | stub | cpu | 160 / 297 ms | 5 of 300 per camera | no model | `live_stub_20261120-114549` (D-044) |
 | Windows | moondream:1.8b | cpu | 280 / 1,559 ms | 139 of 300 per camera | 11.2 / 22.3 s (11) | `live_vlm_20261120-114816` (D-044) |
 
@@ -71,6 +109,13 @@ An earlier Mac set (`live_*_20261208-000948` to `-002049`, D-056) did not record
 CPU and MPS cases the other way round (D-057). The two uncontrolled sets disagree; which detector device the live demo
 should use is **open until the controlled runs**. The event loop stayed isolated in every run (perception held up at
 most a few ms); the hardware is shared.
+
+**YOLOE-11s live (Step 7, D-065).** The larger detector drops more frames at 1x: 188 of 1,200 on MPS (YOLO11n with
+gemma3:4b: 72) and 528 of 1,200 on CPU (YOLO11n: 96). The perception loop was still held up at most 6.3 ms (MPS) and
+0.8 ms (CPU). Requests: MPS 12 answered, 5 evicted, 29 refused, 1 failed; CPU 12 answered, 7 evicted, 24 refused,
+2 failed. All 3 failures are Ollama aborting gemma3:4b with "token repeat limit reached" (the model looping, section
+6), one of them a P1 zone event in each run; they are not detector errors. For the live demo, MPS is the device to
+use with YOLOE; the YOLO11n CPU/MPS question above stays open for that detector.
 
 ## 3. The slow loop
 

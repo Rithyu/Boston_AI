@@ -81,7 +81,7 @@ export default function Follow({ how }: { how: How }) {
             <circle ref={pulse} className="dg-pulse" r={8} cx={endXY[0]} cy={endXY[1]} style={{ visibility: inbound ? "visible" : "hidden" }} />
           </Diagram>
           <div className="headline mt-2">
-            <button className="btn" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>◀ Previous hop</button>
+            <button className="btn" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>Previous hop</button>
             <span className="muted">Hop {h?.hop} of {list.length - 1} · end to end <Val v={list.length > 1 ? total : null} unit="ms" digits={1} /></span>
             <button className="btn primary" onClick={() => setStep((s) => Math.min(list.length - 1, s + 1))} disabled={step >= list.length - 1}>Next hop</button>
           </div>
@@ -109,7 +109,7 @@ export default function Follow({ how }: { how: How }) {
                                 label={`${cam(frame.camera_id)} · frame ${frame.frame_index}`} /> : detail.error ? <ErrorPanel error={detail.error} /> : <Loading />}
           {choice && <div className="actions" style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button className="btn primary" onClick={() => nav(`/?t=${choice.t_start.toFixed(1)}&follow=${choice.tracks.join(",")}`)}>Play in floor view</button>
-            <button className="btn" onClick={() => nav(`/events/${choice.event_id}`)}>Event details ▸</button>
+            <button className="btn" onClick={() => nav(`/events/${choice.event_id}`)}>Event details</button>
           </div>}
           <p className="source">Times: perf_counter between hops (trace_hops.ms_since_prev). Messages: events, message_json,
             track_observations and the routing log of this run. Files: infrastructure/orchestrator.py (Tracer), {how.topology.agents.find((a) => a.agent === h.agent)?.file}.</p>

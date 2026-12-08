@@ -162,7 +162,7 @@ function Trace() {
         <HBars log unit=" ms" items={timed.map((h) => ({ label: `${h.hop}. ${h.agent} · ${h.action}`, value: h.ms_since_prev,
           color: h.agent === "reasoner" ? "var(--series-1)" : "var(--faint)" }))} />
         <p className="source">perf_counter time from the previous hop (trace_hops), log scale. The Reasoner hop includes the wait in
-          its queue, not only the model call. <Link className="linkish" to={`/events/${id}`}>Event details ▸</Link></p>
+          its queue, not only the model call. <Link className="linkish" to={`/events/${id}`}>Event details</Link></p>
       </>}
     </div>
   );

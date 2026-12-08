@@ -37,7 +37,7 @@ export default function Memory() {
           <form className="composer mt-3" onSubmit={(e) => { e.preventDefault(); if (q.trim()) ask(q.trim()); }}>
             <label className="sr-only" htmlFor="how-q">Question</label>
             <input id="how-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about this run" />
-            <button className="btn primary" disabled={busy || !q.trim()}>{busy ? "…" : "ASK ▶"}</button>
+            <button className="btn primary" disabled={busy || !q.trim()}>{busy ? "…" : "Ask"}</button>
           </form>
           {err && <ErrorPanel error={err} />}
           {ans && <div className="pipeline">

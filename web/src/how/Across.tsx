@@ -89,7 +89,7 @@ export default function Across() {
             <div className="chips mb-3"><Tentative />
               <Chip kind="mono">gap {sel.gap_s ?? "?"} s · distance {sel.distance ?? "?"}</Chip></div>
             <p className="mt-0">{sel.rationale}</p>
-            <Link className="btn" to={`/incidents/${sel.incident_id}`}>Open the incident ▸</Link>
+            <Link className="btn" to={`/incidents/${sel.incident_id}`}>Open the incident</Link>
           </> : <p className="muted">No incident is stored for this run.</p>}
         </div>
       </div>

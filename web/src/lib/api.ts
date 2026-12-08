@@ -107,6 +107,7 @@ export interface MapData {
   every_n_frames: number;
   global_tracks: GlobalTrack[] | null;  // null: the run stored no floor-plane tracks
   ground_summary: Record<string, number> | null;
+  ground_config: Record<string, unknown> | null;  // the gates the stored tracks were built with
 }
 
 export interface GlobalTrack {
@@ -158,6 +159,7 @@ export interface Score {
   incidents: { label_incident_id: string; shared_cameras: number;
                breakdown: { camera_id: string; label_event_id: string; pred_event_id: string | null; tiou: Num; passed: boolean }[] }[];
   incident_recall: [number, number] | null;
+  detector: string | null;   // weights file of the scored recording (D-065); null when not traceable
   provenance: Record<string, unknown> | null;
   answer_key: { file: string; events: { event_id: string; type: string; camera_ids: string[]; t_start: number; t_end: number;
                                         object_ids: string[]; zone_id: string | null; notes: string | null }[] };

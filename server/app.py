@@ -250,7 +250,8 @@ class Api:
                      "global_tracks": [{"gid": g["gid"], "label": g["label"], "cameras": g["cameras"],
                                         "identity_status": g["identity_status"], "path": g["path"]}
                                        for g in gdoc.get("global_tracks", [])] if gdoc else None,
-                     "ground_summary": gdoc.get("summary") if gdoc else None})
+                     "ground_summary": gdoc.get("summary") if gdoc else None,
+                     "ground_config": gdoc.get("config") if gdoc else None})
 
     async def agents(self, request: Request) -> Response:
         run = request.path_params["run"]
@@ -434,11 +435,31 @@ class Api:
         sc = rep.data["score"]
         return {"file": rep.name, "condition": rep.condition, "per_type": sc["per_type"], "incidents": sc["incidents"],
                 "incident_recall": sc.get("incident_recall"), "provenance": rep.data.get("provenance"),
+                "detector": _score_detector(rep.data.get("provenance") or {}),
                 "answer_key": {"file": Path(self.settings.clip_set_path).name,
                                "events": [{k: e.get(k) for k in ("event_id", "type", "camera_ids", "t_start", "t_end",
                                                                  "object_ids", "zone_id", "notes")}
                                           for e in key.get("events", [])],
                                "incidents": key.get("incidents", [])}}
+
+
+def _score_detector(prov: dict) -> str | None:
+    """Weights file behind a score: predictions dir -> its recording -> that recording's meta.json (D-065). Recordings
+    made before the setting was stored came from yolo11n.pt. None when the chain is broken."""
+    from config import PROJECT_ROOT
+
+    pred = prov.get("predictions")
+    if not pred:
+        return None
+    meta = PROJECT_ROOT / pred / "meta.json"
+    if not meta.is_file():
+        return None
+    run = json.loads(meta.read_text(encoding="utf-8")).get("run")
+    rmeta = PROJECT_ROOT / run / "meta.json" if run else None
+    if rmeta is None or not rmeta.is_file():
+        return None
+    sub = (json.loads(rmeta.read_text(encoding="utf-8")).get("config") or {}).get("weights_subpath") or "weights/yolo11n.pt"
+    return Path(sub).name
 
 
 def _phraser_available(settings: Settings) -> bool:

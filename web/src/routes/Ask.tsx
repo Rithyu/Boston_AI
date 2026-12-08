@@ -65,7 +65,7 @@ export default function Ask() {
                   {t.a.fallback_reason && <Chip kind="warn">{t.a.fallback_reason}</Chip>}
                 </div>
                 <AnswerText text={t.a.answer} />
-                <div className="mt-3"><button className="linkish" onClick={() => setOpen(t.a!)}>How it was answered ▸</button></div>
+                <div className="mt-3"><button className="linkish" onClick={() => setOpen(t.a!)}>How it was answered</button></div>
               </div>}
           </div>
         ))}

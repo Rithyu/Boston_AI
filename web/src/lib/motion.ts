@@ -13,13 +13,13 @@ export function useReveal(ref: RefObject<HTMLElement | null>, key: unknown) {
     if (!el || reducedMotion()) return;
     const items = el.querySelectorAll<HTMLElement>("[data-reveal]");
     if (!items.length) return;
-    const tween = gsap.fromTo(items, { autoAlpha: 0, y: 18 },
-      { autoAlpha: 1, y: 0, duration: 0.42, stagger: 0.06, ease: "back.out(1.4)", clearProps: "transform,opacity,visibility" });
+    const tween = gsap.fromTo(items, { autoAlpha: 0, y: 8 },
+      { autoAlpha: 1, y: 0, duration: 0.2, stagger: 0.03, ease: "power1.out", clearProps: "transform,opacity,visibility" });
     return () => { tween.kill(); };
   }, [ref, key]);
 }
 
 export function slideIn(el: HTMLElement | null) {
   if (!el || reducedMotion()) return;
-  gsap.fromTo(el, { x: 60, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.28, ease: "power2.out" });
+  gsap.fromTo(el, { x: 24, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.2, ease: "power1.out" });
 }

@@ -254,7 +254,8 @@ export function StepLines({ series, height = 280, xLabel, yLabel, linear = false
 // ------------------------------------------------------------------------------------------ site map
 export function SiteMap({ data, now, children }: {
   data: { cameras: { camera_id: string; x: number; y: number; heading_deg: number }[]; region: [number, number][];
-          points: { label: string; x: number; y: number; t_s: number }[]; links: { incident_id: string; path: [number, number][] }[] };
+          points: { label: string; x: number; y: number; t_s: number }[]; links: { incident_id: string; path: [number, number][] }[];
+          global_tracks?: { gid: string; label: string; path: [number, number, number][] }[] | null };
   now?: number; // scene seconds: draw points up to now, the last 3 s bright
   children?: ReactNode;
 }) {
@@ -274,6 +275,19 @@ export function SiteMap({ data, now, children }: {
       {data.points.filter((p) => now === undefined || p.t_s <= now).map((p, i) => {
         const fresh = now !== undefined && now - p.t_s <= 3;
         return <circle key={i} cx={X(p.x)} cy={Y(p.y)} r={fresh ? 5 : 2.6} fill={p.label === "person" ? "var(--series-1)" : "var(--series-4)"} opacity={fresh ? 0.95 : 0.3} />;
+      })}
+      {/* floor-plane tracks (D-066): one line per global id up to now, labelled at its newest point; identity tentative */}
+      {(data.global_tracks ?? []).map((g) => {
+        const pts = g.path.filter((p) => now === undefined || p[0] <= now);
+        if (pts.length < 2) return null;
+        const last = pts[pts.length - 1], active = now !== undefined && now - last[0] <= 1;
+        return (
+          <g key={g.gid} opacity={now === undefined || active ? 1 : 0.45}>
+            <polyline points={pts.map((p) => `${X(p[1])},${Y(p[2])}`).join(" ")} fill="none" stroke="var(--series-1)" strokeWidth={1.75} strokeLinejoin="round" />
+            <circle cx={X(last[1])} cy={Y(last[2])} r={4} fill="var(--series-1)" stroke="var(--surface)" strokeWidth={1.5} />
+            <text x={X(last[1]) + 7} y={Y(last[2]) - 7} style={{ fill: "var(--text)", fontFamily: "var(--mono)", fontWeight: 600, fontSize: 12 }}>{g.gid}</text>
+          </g>
+        );
       })}
       {data.links.map((l) => (
         <polyline key={l.incident_id} points={l.path.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="none" stroke="var(--tentative)" strokeWidth={2.5} strokeDasharray="7 6" />

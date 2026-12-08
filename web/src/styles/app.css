@@ -34,12 +34,12 @@
   --bg: #F5F6F8; --surface: #FFFFFF; --surface-2: #F0F2F5; --surface-3: #E6E9EE; --sunken: #EEF0F3;
   --line: #DDE1E6; --line-soft: #E8EBEF; --line-strong: #C1C7CF;
   --text: #161A1F; --muted: #5A6270; --faint: #5F6673;
-  --accent: #0F62FE; --accent-hover: #0050E6; --accent-soft: #E5EEFF; --on-accent: #FFFFFF;
+  --accent: #0B57D0; --accent-hover: #0842A0; --accent-soft: #E8F0FE; --on-accent: #FFFFFF;
   --alert: #C62828; --alert-soft: #FDECEC;
   --tentative: #9A5B00; --tentative-soft: #FFF4E0;
   --verified: #1E7B4A; --verified-soft: #E6F4EC;
   --nm: #5A6270;
-  --series-1: #0F62FE; --series-2: #1E7B4A; --series-3: #9A5B00; --series-4: #7C3AED; --series-5: #007D79; --series-6: #C62828;
+  --series-1: #0B57D0; --series-2: #1E7B4A; --series-3: #9A5B00; --series-4: #7C3AED; --series-5: #007D79; --series-6: #C62828;
   --frame-bg: #0E1014; --frame-text: #FFFFFF; --frame-scrim: rgba(14, 16, 20, .82);
   --elev: 0 1px 2px rgba(22, 26, 31, .06), 0 1px 1px rgba(22, 26, 31, .04);
   --elev-overlay: 0 12px 32px rgba(22, 26, 31, .18);
@@ -408,3 +408,4 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .fs-xs { font-size: var(--fs-xs); } .fs-sm { font-size: var(--fs-sm); } .fs-md { font-size: var(--fs-md); }
 .subhead { font: 600 var(--fs-sm)/1.4 var(--sans); color: var(--muted); margin: var(--s4) 0 var(--s2); }
 .btn.sm { height: 32px; padding: 0 var(--s3); font-size: var(--fs-sm); }
+.hero h1::first-letter { text-transform: uppercase; }

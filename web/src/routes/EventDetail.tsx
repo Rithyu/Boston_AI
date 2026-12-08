@@ -42,6 +42,7 @@ export default function EventDetail() {
         <Chip kind="mono">confidence {d.data.trigger_confidence === null ? "not recorded" : d.data.trigger_confidence.toFixed(2)}</Chip>
         <Chip kind="mono">route {e.route ?? "none"} · {e.reason_code ?? "no decision"}</Chip>
         {e.tracks.map((t) => <Chip key={t} kind="mono">{t}</Chip>)}
+        {(e.global_ids ?? []).map((g) => <Chip key={g} kind="tentative" title="Floor-plane track (D-066): identity tentative, no appearance re-identification">{g}</Chip>)}
         {e.incident_id && <Tentative />}
       </div>
 
