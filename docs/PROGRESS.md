@@ -69,8 +69,20 @@ Each failure is Ollama aborting gemma3:4b with "token repeat limit reached" (the
 Perception was held up at most 6.3 ms. On CPU, 132 of 300 frames per camera are dropped, so a live demo with YOLOE
 should use MPS.
 
+### Play replay on the new demo data (after commit 5b77a06)
+`main.py demo` → Play replay: run `replay_recorded_realtime_20261208-150724` (realtime 1x, exit 0). 110 events, 16
+incidents (13 with G ids), the same 10 floor-plane tracks as the stepped run, G ids on 1,519 overlay boxes. Recorded
+answers: 8 of 9 used; 9 requests had no recorded answer (counted and skipped; the realtime routing differs from the
+stepped recording, D-063). The Floor says "REALTIME REPLAY", "not a live feed", "No model is called" and names the
+detector.
+
+### Identity on labelled subjects (`main.py identity --pred <dir>`, `evaluation/identity.py`)
+Reports `identity_stepped_cpu_20261208-120420_20261208-120600.json` and the MPS equivalent (identical): worker_A 5 of
+5 matched events in one global id (G3); person_B 1 of 1 (G5); person_D 1 of 1 (G11); person_C 2 of 5 (G1, G5, G6).
+G5 holds person_B and person_C (the scorer's identity-agnostic match, D-066). Evaluation only.
+
 ### Does not work / not done
-- Run live in the app was not pressed with YOLOE; `main.py live` was run instead (below).
+- Run live in the app was not pressed with YOLOE; `main.py live` was run instead (above).
 - **Windows not run.** It needs the baked weights file copied (README); no platform code was added.
 - Plan deviations: floor-plane tracks are a run artifact, not new tables; the Verifier does not map "box" to "stack
   of boxes"; the Reasoner prompt is unchanged (recorded answers are keyed on it); the bake's extra pip packages live

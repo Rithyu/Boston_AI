@@ -662,6 +662,49 @@ def _score(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def _identity(settings: Settings, args: argparse.Namespace) -> int:
+    """Step 7 (D-066): k of n per labelled subject on floor-plane tracks. Reads the saved predictions, the global
+    tracks `correlate --method ground` wrote next to them, and the newest score report of those predictions.
+    Evaluation only: the answer key is read and nothing is set from it."""
+    from evaluation.identity import identity_consistency, text
+
+    pred_dir = Path(args.pred)
+    gt_path = pred_dir / "ground_tracks.json"
+    scores = sorted(settings.reports_dir.glob(f"score_{pred_dir.name}*.json"), key=lambda p: p.stat().st_mtime)
+    if not gt_path.is_file() or not scores:
+        print(f"needs {gt_path.name} (main.py correlate --pred {pred_dir} --method ground) and a score report "
+              f"(main.py score --pred {pred_dir})")
+        return 2
+    gdoc = json.loads(gt_path.read_text(encoding="utf-8"))
+    gid_of = {m["track_id"]: g["gid"] for g in gdoc["global_tracks"] for m in g["members"]}
+    cands = {}
+    with (pred_dir / "candidates.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            c = json.loads(line)
+            cands[c["message_id"]] = c
+    rep = json.loads(scores[-1].read_text(encoding="utf-8"))
+    matches = [(m["label_id"], (cands.get(m["pred_id"], {}).get("object_ids") or [None])[0])
+               for t in rep["score"]["per_type"] for m in t.get("matches", [])]
+    key = json.loads(Path(settings.clip_set_path).read_text(encoding="utf-8"))
+    subjects = {e["event_id"]: list(e.get("object_ids") or []) for e in key.get("events", [])}
+    result = identity_consistency(matches, subjects, gid_of)
+    print(text(result))
+    meta = json.loads((pred_dir / "meta.json").read_text(encoding="utf-8")) if (pred_dir / "meta.json").is_file() else {}
+    rec = meta.get("run")
+    weights = None
+    if rec and (PROJECT_ROOT / rec / "meta.json").is_file():
+        cfg = json.loads((PROJECT_ROOT / rec / "meta.json").read_text(encoding="utf-8")).get("config") or {}
+        weights = Path(cfg.get("weights_subpath") or "weights/yolo11n.pt").name
+    out = settings.reports_dir / f"identity_{pred_dir.name}.json"
+    out.write_text(json.dumps({"identity": result, "provenance": {
+        "predictions": str(pred_dir), "score_report": scores[-1].name, "ground_tracks": str(gt_path),
+        "ground_config": gdoc.get("config"), "ground_summary": gdoc.get("summary"), "recording": rec,
+        "detector": weights, "labels": str(settings.clip_set_path), "mode": "stepped" if "stepped" in pred_dir.name else None}},
+        indent=2), encoding="utf-8")
+    print(f"report: {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     settings = Settings()
     ap = argparse.ArgumentParser(prog="main.py")
@@ -733,6 +776,8 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--pred", required=True, help="Trigger output directory (candidates.jsonl + meta.json)")
     k.add_argument("--method", choices=("one_to_one", "components", "ground"), default="one_to_one",
                    help="one_to_one (D-045, reported) or components (D-037 baseline)")
+    idn = sub.add_parser("identity", help="k of n per labelled subject on floor-plane tracks (evaluation, D-066)")
+    idn.add_argument("--pred", required=True, help="predictions directory after `correlate --method ground` and `score`")
     s_ = sub.add_parser("score", help="score saved Trigger output against data/annotations/wh026.json")
     s_.add_argument("--pred", required=True, help="directory holding candidates.jsonl (and optional incidents.jsonl)")
     args = ap.parse_args(argv)
@@ -740,6 +785,8 @@ def main(argv: list[str] | None = None) -> int:
         return _trigger(settings, args)
     if args.cmd == "score":
         return _score(settings, args)
+    if args.cmd == "identity":
+        return _identity(settings, args)
     if args.cmd == "correlate":
         return _correlate(settings, args)
     if args.cmd == "pipeline":

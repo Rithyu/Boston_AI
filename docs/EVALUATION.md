@@ -66,6 +66,12 @@ and `…_ground.json`. **CPU and MPS scores are identical.** The YOLO11n rows ab
 
 Identity is **TENTATIVE** in both. What changed: the detector, nothing in the Trigger, the scoring rule or the key.
 
+**Identity on labelled subjects** (`main.py identity`, reports `identity_stepped_{cpu_20261208-120420_20261208-120600,mps_20261208-120354_20261208-120539}.json`,
+identical on CPU and MPS; evaluation only, the key is read and nothing is set from it): of the labelled events the
+scorer matched, worker_A 5 of 5 in one global id (G3); person_B 1 of 1 (G5); person_D 1 of 1 (G11); person_C 2 of 5
+in one global id, spread over G1, G5 and G6. G5 holds person_B and person_C: the scorer matches by time and camera,
+not identity, and credits person_C's stationary label on Camera_0002 to person_B standing still there (D-066).
+
 **Detections per class** (YOLOE MPS run, 300 frames per camera): Camera_0000 stack of boxes 688, person 382,
 forklift 15, mobile robot 13; Camera_0001 stack of boxes 1,590, person 348; Camera_0002 person 556; Camera_0003
 stack of boxes 1,296, person 352. No suitcase, laptop or skateboard (YOLO11n: 449 suitcase on Camera_0000, 238
